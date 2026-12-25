@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Jukeboks</title>
+<title>Jukebox Jossi</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{background:#1d1b3a;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;touch-action:manipulation}
@@ -23,7 +23,7 @@ code{word-break:break-all;-webkit-user-select:all;user-select:all;color:#ffd23f}
 
 body{background:radial-gradient(circle at top,#7a1f3d,#1a0b14 70%) fixed}
 #top{display:none;flex-direction:column;align-items:center;padding:18px 0 0}
-#top h1{font:900 40px system-ui;letter-spacing:6px;color:#fff3c4;text-shadow:0 0 8px #ffb000,0 0 24px #ff4d6d}
+#top h1{font:900 clamp(26px,8vw,44px) system-ui;letter-spacing:4px;text-align:center;color:#fff3c4;text-shadow:0 0 8px #ffb000,0 0 24px #ff4d6d}
 #disc{width:200px;height:200px;margin:14px;border-radius:50%;background:repeating-radial-gradient(#111 0 3px,#242424 4px 5px);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 8px #d9a441,0 10px 30px #000}
 #label{width:96px;height:96px;border-radius:50%;background:#ffd23f center/cover}
 #disc.spin{animation:s 2.5s linear infinite}
@@ -35,17 +35,17 @@ body{background:radial-gradient(circle at top,#7a1f3d,#1a0b14 70%) fixed}
 <body>
 <div id="setup">
 <h1>Oppsett (for voksne)</h1>
-<p>Lag en spilleliste som heter <b>Jukebox</b> i Spotify, og logg inn med samme konto.</p><br>
+<p>Lag en spilleliste som heter <b>Jukebox Jossi</b> i Spotify, og logg inn med samme konto.</p><br>
 <button id="login">Logg inn med Spotify</button>
 </div>
-<div id="top"><h1>JUKEBOKS</h1><div id="disc"><div id="label"></div></div></div>
+<div id="top"><h1>JUKEBOX JOSSI</h1><div id="disc"><div id="label"></div></div></div>
 <div id="grid"></div>
 <div id="msg"></div>
 <button id="gear" aria-label="Innstillinger (hold inne)">&#9881;</button>
 <script>
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem('jb_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('jb_'+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem('jb_'+k)}catch(e){}}};
-const CLIENT_ID='4d9f59cf1477422ca64e0b6599c26bfc',PLAYLIST='jukebox';
+const CLIENT_ID='4d9f59cf1477422ca64e0b6599c26bfc',PLAYLIST='jukebox jossi';
 const redirect=location.origin+location.pathname;
 const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private';
 let player,deviceId,chosen=null,started=false,lastTap=0;
@@ -90,7 +90,7 @@ async function findPlaylist(){
     if(p)return p.id;
     url=page.next&&page.next.replace('https://api.spotify.com/v1','');
   }
-  throw new Error('Fant ingen spilleliste som heter Jukebox');
+  throw new Error('Fant ingen spilleliste som heter Jukebox Jossi');
 }
 async function loadSongs(){
   const grid=$('grid');grid.textContent='';$('top').style.display='flex';
