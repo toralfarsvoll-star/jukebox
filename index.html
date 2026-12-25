@@ -35,9 +35,7 @@ body{background:radial-gradient(circle at top,#7a1f3d,#1a0b14 70%) fixed}
 <body>
 <div id="setup">
 <h1>Oppsett (for voksne)</h1>
-<p>Redirect URI som skal legges inn i Spotify:<br><code id="ru"></code></p><br>
-<label>Client ID<input id="cid" autocomplete="off"></label>
-<label>Lenke til spillelisten<input id="pl" autocomplete="off"></label>
+<p>Lag en spilleliste som heter <b>Jukebox</b> i Spotify, og logg inn med samme konto.</p><br>
 <button id="login">Logg inn med Spotify</button>
 </div>
 <div id="top"><h1>JUKEBOKS</h1><div id="disc"><div id="label"></div></div></div>
@@ -47,26 +45,24 @@ body{background:radial-gradient(circle at top,#7a1f3d,#1a0b14 70%) fixed}
 <script>
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem('jb_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('jb_'+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem('jb_'+k)}catch(e){}}};
+const CLIENT_ID='4d9f59cf1477422ca64e0b6599c26bfc',PLAYLIST='jukebox';
 const redirect=location.origin+location.pathname;
 const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private';
 let player,deviceId,chosen=null,started=false,lastTap=0;
 const say=t=>$('msg').textContent=t;
 
-function showSetup(){$('setup').style.display='block';$('ru').textContent=redirect;$('cid').value=store.get('cid')||'';$('pl').value=store.get('pl')||''}
+function showSetup(){$('setup').style.display='block'}
 const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
 
 $('login').onclick=async()=>{
-  const cid=$('cid').value.trim(),m=$('pl').value.match(/playlist[/:]([A-Za-z0-9]+)/);
-  if(!cid||!m)return say('Fyll inn Client ID og en gyldig spillelistelenke');
-  store.set('cid',cid);store.set('pl',$('pl').value.trim());store.set('plid',m[1]);
   const v=rand(64),s=rand(16);store.set('verifier',v);store.set('state',s);
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
   const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:cid,scope:SCOPES,redirect_uri:redirect,state:s,code_challenge_method:'S256',code_challenge:c});
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:CLIENT_ID,scope:SCOPES,redirect_uri:redirect,state:s,code_challenge_method:'S256',code_challenge:c});
 };
 
 async function tokenRequest(body){
-  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:store.get('cid'),...body})});
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:CLIENT_ID,...body})});
   const j=await r.json();
   if(!r.ok){if(j.error==='invalid_grant')store.del('refresh');throw new Error(j.error_description||j.error)}
   store.set('access',j.access_token);store.set('expires',Date.now()+(j.expires_in-60)*1000);
@@ -86,9 +82,19 @@ async function api(path,opt={}){
   const t=await r.text();try{return JSON.parse(t)}catch(e){return null}
 }
 
+async function findPlaylist(){
+  let url='/me/playlists?limit=50';
+  while(url){
+    const page=await api(url);
+    const p=page.items.find(x=>x&&x.name.trim().toLowerCase()===PLAYLIST);
+    if(p)return p.id;
+    url=page.next&&page.next.replace('https://api.spotify.com/v1','');
+  }
+  throw new Error('Fant ingen spilleliste som heter Jukebox');
+}
 async function loadSongs(){
   const grid=$('grid');grid.textContent='';$('top').style.display='flex';
-  let url='/playlists/'+store.get('plid')+'/items?limit=50';
+  let url='/playlists/'+await findPlaylist()+'/items?limit=50';
   while(url){
     const page=await api(url);
     for(const row of page.items){
