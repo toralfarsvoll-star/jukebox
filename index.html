@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Jukeboks</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:#1d1b3a;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;touch-action:manipulation}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px;padding:24px 24px 90px}
+.tile{aspect-ratio:1;border:8px solid transparent;border-radius:28px;background:#38356b center/cover;cursor:pointer;color:#fff;font-size:22px;display:flex;align-items:flex-end;justify-content:center;padding:8px;text-shadow:0 1px 6px #000}
+.tile.playing{border-color:#ffd23f;animation:p 1s infinite alternate}
+@keyframes p{to{transform:scale(.94)}}
+#msg{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px 70px;background:#1d1b3acc}
+#msg:empty{display:none}
+#gear{position:fixed;right:0;bottom:0;width:60px;height:60px;background:none;border:0;color:#fff;opacity:.25;font-size:26px}
+#setup{display:none;max-width:560px;margin:auto;padding:32px}
+#setup input,#setup button{width:100%;font-size:18px;padding:14px;margin:8px 0 18px;border-radius:10px;border:0;-webkit-user-select:text;user-select:text}
+#setup button{background:#1db954;color:#000;font-weight:700}
+code{word-break:break-all;-webkit-user-select:all;user-select:all;color:#ffd23f}
+
+body{background:radial-gradient(circle at top,#7a1f3d,#1a0b14 70%) fixed}
+#top{display:none;flex-direction:column;align-items:center;padding:18px 0 0}
+#top h1{font:900 40px system-ui;letter-spacing:6px;color:#fff3c4;text-shadow:0 0 8px #ffb000,0 0 24px #ff4d6d}
+#disc{width:200px;height:200px;margin:14px;border-radius:50%;background:repeating-radial-gradient(#111 0 3px,#242424 4px 5px);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 8px #d9a441,0 10px 30px #000}
+#label{width:96px;height:96px;border-radius:50%;background:#ffd23f center/cover}
+#disc.spin{animation:s 2.5s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+#grid:not(:empty){margin:16px;background:#2a1018;border:8px solid #d9a441;border-radius:60px 60px 24px 24px;box-shadow:0 0 30px #ff4d6d88,inset 0 0 40px #000;margin-bottom:80px;padding:28px}
+#msg{background:#1a0b14cc}
+</style>
+</head>
+<body>
+<div id="setup">
+<h1>Oppsett (for voksne)</h1>
+<p>Redirect URI som skal legges inn i Spotify:<br><code id="ru"></code></p><br>
+<label>Client ID<input id="cid" autocomplete="off"></label>
+<label>Lenke til spillelisten<input id="pl" autocomplete="off"></label>
+<button id="login">Logg inn med Spotify</button>
+</div>
+<div id="top"><h1>JUKEBOKS</h1><div id="disc"><div id="label"></div></div></div>
+<div id="grid"></div>
+<div id="msg"></div>
+<button id="gear" aria-label="Innstillinger (hold inne)">&#9881;</button>
+<script>
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem('jb_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('jb_'+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem('jb_'+k)}catch(e){}}};
+const redirect=location.origin+location.pathname;
+const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private';
+let player,deviceId,chosen=null,started=false,lastTap=0;
+const say=t=>$('msg').textContent=t;
+
+function showSetup(){$('setup').style.display='block';$('ru').textContent=redirect;$('cid').value=store.get('cid')||'';$('pl').value=store.get('pl')||''}
+const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
+
+$('login').onclick=async()=>{
+  const cid=$('cid').value.trim(),m=$('pl').value.match(/playlist[/:]([A-Za-z0-9]+)/);
+  if(!cid||!m)return say('Fyll inn Client ID og en gyldig spillelistelenke');
+  store.set('cid',cid);store.set('pl',$('pl').value.trim());store.set('plid',m[1]);
+  const v=rand(64),s=rand(16);store.set('verifier',v);store.set('state',s);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+  const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:cid,scope:SCOPES,redirect_uri:redirect,state:s,code_challenge_method:'S256',code_challenge:c});
+};
+
+async function tokenRequest(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:store.get('cid'),...body})});
+  const j=await r.json();
+  if(!r.ok){if(j.error==='invalid_grant')store.del('refresh');throw new Error(j.error_description||j.error)}
+  store.set('access',j.access_token);store.set('expires',Date.now()+(j.expires_in-60)*1000);
+  if(j.refresh_token)store.set('refresh',j.refresh_token);
+}
+let refreshing=null;
+async function token(){
+  if(Date.now()>Number(store.get('expires')||0)){
+    refreshing=refreshing||tokenRequest({grant_type:'refresh_token',refresh_token:store.get('refresh')}).finally(()=>refreshing=null);
+    await refreshing;
+  }
+  return store.get('access');
+}
+async function api(path,opt={}){
+  const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json'}});
+  if(!r.ok)throw new Error('Spotify svarte '+r.status);
+  const t=await r.text();try{return JSON.parse(t)}catch(e){return null}
+}
+
+async function loadSongs(){
+  const grid=$('grid');grid.textContent='';$('top').style.display='flex';
+  let url='/playlists/'+store.get('plid')+'/items?limit=50';
+  while(url){
+    const page=await api(url);
+    for(const row of page.items){
+      const t=row.item||row.track;
+      if(!t||t.type!=='track')continue;
+      const b=document.createElement('button');b.className='tile';b.dataset.uri=t.uri;b.setAttribute('aria-label',t.name);
+      const img=t.album&&t.album.images[0];
+      if(img)b.style.backgroundImage='url("'+img.url+'")';else b.textContent=t.name;
+      b.onclick=()=>play(t.uri);
+      grid.appendChild(b);
+    }
+    url=page.next&&page.next.replace('https://api.spotify.com/v1','');
+  }
+  if(!grid.children.length)say('Fant ingen sanger i spillelisten');
+}
+const mark=()=>document.querySelectorAll('.tile').forEach(b=>b.classList.toggle('playing',b.dataset.uri===chosen));
+function spin(){const t=[...document.querySelectorAll('.tile')].find(b=>b.dataset.uri===chosen);$('disc').classList.toggle('spin',!!t);if(t)$('label').style.backgroundImage=t.style.backgroundImage}
+
+async function play(uri){
+  if(!deviceId)return say('Kobler til Spotify, prøv igjen om litt');
+  if(uri===chosen||Date.now()-lastTap<1200)return;
+  lastTap=Date.now();chosen=uri;started=false;mark();spin();say('');
+  player.activateElement();
+  try{await api('/me/player/play?device_id='+deviceId,{method:'PUT',body:JSON.stringify({uris:[uri]})})}
+  catch(e){done();say(e.message)}
+}
+function done(){chosen=null;started=false;mark();spin()}
+
+window.onSpotifyWebPlaybackSDKReady=()=>{
+  player=new Spotify.Player({name:'Jukeboks',volume:0.6,getOAuthToken:cb=>token().then(cb)});
+  player.addListener('ready',e=>{deviceId=e.device_id;say('')});
+  player.addListener('not_ready',()=>{deviceId=null;say('Mistet forbindelsen')});
+  for(const n of ['initialization_error','authentication_error','account_error','playback_error'])
+    player.addListener(n,e=>{done();say(e.message)});
+  player.addListener('autoplay_failed',()=>{done();say('Trykk en gang til')});
+  player.addListener('player_state_changed',s=>{
+    if(!chosen)return;
+    if(!s)return done();
+    const c=s.track_window.current_track,same=c&&(c.uri===chosen||(c.linked_from&&c.linked_from.uri===chosen));
+    if(same&&!s.paused&&s.position>0)started=true;
+    if(!started)return;
+    if(!same){player.pause();done()}
+    else if(s.paused&&s.position===0)done();
+  });
+  player.connect();
+};
+
+let hold;
+$('gear').onpointerdown=()=>hold=setTimeout(()=>{if(player)player.disconnect();store.del('refresh');store.del('expires');$('grid').textContent='';$('top').style.display='none';showSetup()},3000);
+$('gear').onpointerup=$('gear').onpointerleave=()=>clearTimeout(hold);
+document.addEventListener('click',e=>{const d=document.documentElement;if(e.target.classList.contains('tile')&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(()=>{})});
+document.oncontextmenu=e=>e.preventDefault();
+const awake=()=>{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').catch(()=>{})};
+document.addEventListener('visibilitychange',awake);document.addEventListener('pointerdown',awake,{once:true});
+
+(async()=>{
+  const q=new URLSearchParams(location.search),code=q.get('code');
+  try{
+    if(code&&q.get('state')===store.get('state')){
+      history.replaceState(null,'',redirect);
+      await tokenRequest({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')});
+    }
+    if(!store.get('refresh'))return showSetup();
+    await loadSongs();
+    const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.body.appendChild(s);
+  }catch(e){say(e.message);showSetup()}
+})();
+</script>
+</body>
+</html>
