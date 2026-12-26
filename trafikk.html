@@ -19,7 +19,7 @@ header svg{width:24px;height:24px;fill:#e2d4d0}
 h1{font-size:28px;font-weight:600}
 h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 [hidden]{display:none!important}
-#status{color:#ae9ca7;font-size:14px;margin-bottom:10px}
+#status,.status{color:#ae9ca7;font-size:14px;margin-bottom:10px}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .road,.camera{border-radius:14px;background:#26202bd9}
 .road{padding:4px 4px 14px 16px}
@@ -36,7 +36,31 @@ h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 .way.much strong{background:#e5a99b;color:#1a151e}
 #cameras{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .empty{color:#ae9ca7}
-summary{margin-top:16px;padding:12px 0;font-size:18px;font-weight:600;color:#ae9ca7;cursor:pointer}
+#more summary{margin-top:16px;padding:12px 0;font-size:18px;font-weight:600;color:#ae9ca7;cursor:pointer}
+.item{align-self:start;border-radius:14px;background:#26202bd9;overflow-wrap:anywhere}
+.item summary{position:relative;padding:12px 48px 12px 16px;border-radius:14px;cursor:pointer;list-style:none}
+.item summary::-webkit-details-marker{display:none}
+.item summary::after{content:"";position:absolute;right:20px;top:20px;width:9px;height:9px;border:solid #ae9ca7;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.item[open] summary::after{top:25px;transform:rotate(225deg)}
+.item b,.item span,.item small{display:block}
+.item b{font-weight:600}
+.item small{font-size:14px;color:#ae9ca7}
+.body{padding:0 16px 14px}
+.body p+p{margin-top:8px}
+.body p:empty{display:none}
+.body .go{margin-top:10px}
+#route{margin-bottom:24px;padding:14px 16px 16px;border-radius:14px;background:#26202bd9}
+#route h2{margin:0 0 4px}
+#route .way{margin-right:0}
+#route p{margin-top:6px;color:#ae9ca7;font-size:14px}
+#route .links{margin-top:12px}
+#route button{border:0;font:500 17px system-ui,sans-serif;cursor:pointer}
+#route .quiet{background:none;color:#ae9ca7;text-decoration:underline;text-underline-offset:3px}
+#route form{display:grid;gap:6px;max-width:560px}
+#route label{margin-top:8px}
+#route input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radius:14px;background:#26202b;color:#e2d4d0;font:400 18px system-ui,sans-serif}
+#route #route-error{color:#e5a99b;font-size:16px}
+#route p:empty{display:none}
 .camera{display:block;overflow:hidden;color:inherit;text-decoration:none}
 .camera img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;background:#352b3a}
 .camera span{display:block;padding:10px 16px}
@@ -56,24 +80,65 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <h1>Trafikk</h1>
 </header>
 <main>
+<section id="route">
+<h2>Hele ruten</h2>
+<div id="ways"></div>
+<p id="route-note" role="status"></p>
+<form id="setup" hidden>
+<label for="from">Hjemme</label><input id="from" autocomplete="off" required placeholder="Gate og nummer, sted">
+<label for="to">Jobb</label><input id="to" autocomplete="off" required placeholder="Gate og nummer, sted">
+<label for="key">Nøkkel fra TomTom (kan stå tom)</label><input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+<p>Lagres bare i denne nettleseren. Adressene sendes til TomTom når nøkkelen er fylt inn, og til Google når du åpner kartet. Uten nøkkel får du bare kartknappene.</p>
+<p id="route-error" role="alert"></p>
+<div class="links"><button class="go" id="save">Lagre</button><button class="go quiet" type="button" id="cancel">Avbryt</button></div>
+</form>
+<div class="links" id="route-links"></div>
+</section>
 <p id="status" role="status">Henter …</p>
 <div class="list" id="mine"></div>
 <details id="more" hidden><summary>Andre strekninger</summary><div class="list" id="others"></div></details>
+<h2>Stengte veier</h2>
+<p class="status" id="roads-status">Henter …</p>
+<div class="list" id="roads"></div>
 <h2>Kamera langs E39</h2>
 <div class="list" id="cameras"></div>
-<div class="links"><a class="go" href="nyheter.html">Stengte veier</a><a class="go" href="https://trafikkork.no/by/stavanger" target="_blank" rel="noopener">trafikkork.no</a></div>
+<div class="links"><a class="go" href="https://trafikkork.no/by/stavanger" target="_blank" rel="noopener">trafikkork.no</a></div>
 </main>
-<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket.</footer>
+<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket. Hele ruten: © TomTom.</footer>
 <script>
-const MINUTE=60e3;
+const MINUTE=60e3,DAY=24*60*MINUTE;
 /* Målte strekninger på Nord-Jæren. Området er vest, sør, øst, nord. Tjenesten er åpen for nettlesere, uten nøkkel.
    Statens vegvesen har varslet at reisetidsmålingene fases ut fra november 2026 og gjennom 2027. */
 const TIMES_URL='https://ogckart-sn1.atlas.vegvesen.no/datex_3_1/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=datex_3_1%3ATravelTimeSimple_v2&outputFormat=application%2Fjson&bbox=5.3,58.7,6.2,59.2&propertyName=LOCATION_DESCRIPTION,VALID_AT_TIME,ACTUAL_TIME,EXPECTED_TIME,TRAFFIC_STATUS_VALUE,MISSING_DATA';
+/* Veier i disse kommunene vises. */
+const PLACES=['Stavanger','Sandnes','Sola','Randaberg'];
+/* Området det spørres om: vest, sør, øst, nord. Må dekke kommunene over. */
+const ROADS_URL='https://ogckart-sn1.atlas.vegvesen.no/datex_3_1/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=datex_3_1%3ASituationSimple&maxFeatures=2000&outputFormat=application%2Fjson&bbox=5.3,58.7,6.6,59.4';
 const CAMERAS=[['1129038_1','Kiellandsmyra, mot Sandnes'],['3001023_1','Schancheholen, mot Sandnes'],['1129023_2','Forusbeen, mot Sandnes'],['1129024_1','Forus, mot Stavanger']];
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString('nb-NO',{day:'numeric',month:'long',...(new Date(t).getFullYear()!==new Date().getFullYear()&&{year:'numeric'})});
+function when(t){
+  const days=Math.round((new Date(t).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/DAY);
+  return ({'-1':'i går ',0:'',1:'i morgen '}[days]??day(t)+' ')+'kl. '+clock(t);
+}
+const tidy=s=>(s||'').replace(/\s+/g,' ').trim();
+const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
+/* En sak som kan trykkes på for mer. Åpne saker forblir åpne når listen hentes på nytt. */
+const open=new Set();
+function card(id,title,rows,body,link,label){
+  const d=el('details','item',''),head=el('summary','',''),inside=el('div','body','');
+  head.append(el('b','',title),...rows);
+  inside.append(...body.map(t=>el('p','',t)));
+  if(link){const a=el('a','go',label);a.href=link;a.target='_blank';a.rel='noopener';inside.append(a)}
+  d.append(head,inside);d.open=open.has(id);
+  d.ontoggle=()=>{d.open?open.add(id):open.delete(id)};
+  return d;
+}
+
+/* ---- Målte strekninger ---- */
 /* Strekningene med stjerne vises øverst. Valget lagres bare i nettleseren. Skriv aldri inn hjem eller jobb her, siden denne filen er offentlig. */
 let stars=null;
 try{const saved=JSON.parse(localStorage.getItem('traffic_stars'));if(Array.isArray(saved))stars=saved}catch(e){}
@@ -111,7 +176,7 @@ function verdict(w){
   return ['','Ingen kø'];
 }
 const minutes=s=>Math.max(1,Math.round(s/60))+' min';
-function card(road){
+function timesCard(road){
   const box=el('div','road',''),head=el('div','name',''),star=el('button','star','');
   star.type='button';star.setAttribute('aria-pressed',starred(road));star.setAttribute('aria-label','Vis '+road.name+' øverst');
   star.innerHTML='<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.7l6.2-.9z"/></svg>';
@@ -126,8 +191,8 @@ function card(road){
 }
 function show(){
   const mine=roads.filter(starred),others=roads.filter(r=>!starred(r));
-  $('mine').replaceChildren(...mine.length?mine.map(card):[el('p','empty','Trykk på stjernen ved strekningene du vil se her.')]);
-  $('others').replaceChildren(...others.map(card));
+  $('mine').replaceChildren(...mine.length?mine.map(timesCard):[el('p','empty','Trykk på stjernen ved strekningene du vil se her.')]);
+  $('others').replaceChildren(...others.map(timesCard));
   $('more').hidden=!others.length;
   if(!mine.length)$('more').open=true;
 }
@@ -142,6 +207,129 @@ async function loadTimes(){
   $('status').textContent=Date.now()-measured<30*MINUTE?'Målt kl. '+clock(measured):'Statens vegvesen har ikke sendt nye målinger siden '+new Date(measured).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+clock(measured);
 }
 
+/* ---- Hele ruten ---- */
+/* Adresser og nøkkel skrives inn på nettbrettet og blir der. Skriv dem aldri inn her, siden denne filen er offentlig. */
+const TOMTOM='https://api.tomtom.com/';
+const ROUTE_EVERY=10*MINUTE;
+let route=null,answer=null;
+try{route=JSON.parse(localStorage.getItem('traffic_route'))}catch(e){}
+const mapsLink=(from,to)=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(from.text)+'&destination='+encodeURIComponent(to.text);
+async function tomtom(path,options){
+  const r=await fetch(TOMTOM+path+'?'+new URLSearchParams(options));
+  if(r.status===401||r.status===403)throw Error('TomTom godtar ikke nøkkelen.');
+  if(r.status===429)throw Error('TomTom svarer at det er spurt for ofte. Prøver igjen senere.');
+  if(!r.ok)throw Error('Får ikke svar fra TomTom nå.');
+  return r.json();
+}
+async function find(text,key){
+  const {results}=await tomtom('search/2/geocode/'+encodeURIComponent(text)+'.json',{key,countrySet:'NO',limit:1});
+  if(!results.length)throw Error('Fant ikke adressen «'+text+'».');
+  return {text,name:results[0].address.freeformAddress,at:results[0].position.lat+','+results[0].position.lon};
+}
+async function travel(from,to){
+  const {routes}=await tomtom('routing/1/calculateRoute/'+from.at+':'+to.at+'/json',{key:route.key,traffic:true,travelMode:'car',computeTravelTimeFor:'all'});
+  const s=routes[0].summary;
+  return {now:s.travelTimeInSeconds,usual:s.noTrafficTravelTimeInSeconds,known:true};
+}
+function showRoute(note){
+  const form=!$('setup').hidden;
+  $('ways').replaceChildren();$('route-links').replaceChildren();
+  $('route-note').textContent=form?'':note||'';
+  if(form)return;
+  const edit=el('button','go'+(route?' quiet':''),route?'Endre ruten':'Legg inn ruten din');
+  edit.type='button';edit.onclick=()=>{$('from').value=route?.from.text||'';$('to').value=route?.to.text||'';$('key').value=route?.key||'';$('route-error').textContent='';$('setup').hidden=false;showRoute()};
+  if(!route)return $('route-links').append(edit);
+  if(answer)$('ways').append(...[['Til jobb',answer.out],['Hjem',answer.home]].map(([name,w])=>{
+    const [level,text]=verdict(w),row=el('div','way '+level,'');
+    row.append(el('span','',name),el('strong','',text),el('small','',minutes(w.now)+' nå, '+minutes(w.usual)+' uten trafikk'));
+    return row;
+  }));
+  for(const [name,from,to] of [['Til jobb i Google Maps',route.from,route.to],['Hjem i Google Maps',route.to,route.from]]){
+    const a=el('a','go',name);a.href=mapsLink(from,to);a.target='_blank';a.rel='noopener';$('route-links').append(a);
+  }
+  $('route-links').append(edit);
+}
+async function loadRoute(){
+  if(!route?.key)return showRoute();
+  if(answer&&Date.now()-answer.time<ROUTE_EVERY)return;
+  const asked=route;
+  try{
+    const [out,home]=await Promise.all([travel(route.from,route.to),travel(route.to,route.from)]);
+    if(asked!==route)return;
+    answer={out,home,time:Date.now()};
+    showRoute('Beregnet kl. '+clock(answer.time)+', fra '+route.from.name+' til '+route.to.name+'.');
+  }catch(e){
+    if(asked!==route)return;
+    answer=null;showRoute(e instanceof TypeError?'Får ikke kontakt med TomTom nå.':e.message);
+  }
+}
+$('setup').onsubmit=async e=>{
+  e.preventDefault();
+  const key=$('key').value.trim(),from=$('from').value.trim(),to=$('to').value.trim();
+  $('route-error').textContent='';$('save').disabled=true;
+  try{
+    const next=key?{key,from:await find(from,key),to:await find(to,key)}:{key:'',from:{text:from},to:{text:to}};
+    localStorage.setItem('traffic_route',JSON.stringify(next));
+    route=next;answer=null;$('setup').hidden=true;showRoute();loadRoute();
+  }catch(e){$('route-error').textContent=e instanceof TypeError?'Får ikke kontakt med TomTom nå.':e.message}
+  $('save').disabled=false;
+};
+$('cancel').onclick=()=>{$('setup').hidden=true;answer=null;showRoute();loadRoute()};
+showRoute();
+
+/* ---- Veier ---- */
+const CLOSED={roadClosed:'Stengt',overnightClosures:'Stengt om natten',closedPermanentlyForTheWinter:'Vinterstengt',
+  intermittentShortTermClosures:'Stengt i perioder',convoyService:'Kolonnekjøring',laneClosures:'Ett felt stengt'};
+/* Perioden veien er stengt nå, eller den neste som starter innen et døgn. */
+function period(p,now){
+  const list=[...(p.activePeriods||'').matchAll(/\[([^,\]]+),([^\]]+)\]/g)].map(m=>[Date.parse(m[1]),Date.parse(m[2])]);
+  if(!list.length)list.push([Date.parse(p.startTime),p.endTime?Date.parse(p.endTime):Infinity]);
+  list.sort((a,b)=>a[0]-b[0]);
+  /* En natt er delt i to ved midnatt. Slå delene sammen. */
+  const joined=[];
+  for(const [from,to] of list){const last=joined[joined.length-1];if(last&&from-last[1]<=MINUTE)last[1]=Math.max(last[1],to);else joined.push([from,to])}
+  return joined.find(([from,to])=>to>now&&from<now+DAY);
+}
+function roadItems(features,now){
+  const found=new Map();
+  for(const {properties:p} of features){
+    const place=p.locationDescription||'';
+    if(!PLACES.some(name=>place.includes('i '+name)))continue;
+    /* Vanlig veiarbeid og fartsgrenser tas ikke med. Uhell, hindringer og lignende gjør det. */
+    const type=(p.secondaryTypes||'').split(',').find(t=>CLOSED[t]);
+    const incident=/Accident|Obstruction/.test(p.situationType);
+    if(!type&&!incident)continue;
+    const time=period(p,now);
+    if(!time)continue;
+    const rank=type?Object.keys(CLOSED).indexOf(type):1;
+    const old=found.get(p.situationId);
+    if(old&&old.rank<=rank)continue;
+    found.set(p.situationId,{id:p.situationId,at:[p.coordinatesForDisplayLatitude,p.coordinatesForDisplayLongitude],updated:Date.parse(p.lastUpdateTime),rank,place,time,label:type?CLOSED[type]:tidy((p.description||'').split('|')[0])||'Hendelse',text:p.description||''});
+  }
+  return [...found.values()].sort((a,b)=>a.rank-b.rank||a.time[0]-b.time[0]).slice(0,6).map(r=>{
+    /* «Fv. 1 A i Stavanger, Rogaland - fv. 1 B i Stavanger, Rogaland, i retning mot C» blir «Fv. 1 A – B, i retning mot C» */
+    const [start,...rest]=r.place.replace(/ i [^,]+, Rogaland/g,'').split(' - ');
+    const end=rest.join(' - ').replace(/^(fv\.|rv\.|ev\.)? ?[eE]?\d+ /i,'');
+    const same=start.replace(/^\S+ (\d+ )?/,'');
+    const place=!end||end===same?start:end.startsWith(same+',')?start+end.slice(same.length):start+' – '+end;
+    const [from,to]=r.time;
+    const time=from>now?'Fra '+when(from):to===Infinity?'':'Til '+(to-now>DAY?day(to):when(to));
+    const detour=/Omkjøring er skiltet/.test(r.text)?'Omkjøring er skiltet':'';
+    return card(r.id,place,[el('span','',from>now?r.label+' snart':r.label),el('small','',[time,detour].filter(Boolean).join('. '))],
+      [...r.text.split('|').map(tidy),r.updated?'Sist oppdatert '+when(r.updated)+'.':''],
+      r.at.every(Number.isFinite)?'https://www.google.com/maps/search/?api=1&query='+r.at.join(','):'','Vis på kart');
+  });
+}
+async function loadRoads(){
+  const r=await fetch(ROADS_URL);
+  if(!r.ok)throw 0;
+  const {features}=await r.json();
+  const items=roadItems(features,Date.now());
+  $('roads').replaceChildren(...items.length?items:[el('p','empty','Ingen stengte veier er meldt nå.')]);
+  $('roads-status').textContent=PLACES.slice(0,-1).join(', ')+' og '+PLACES[PLACES.length-1]+'. Hentet kl. '+clock(Date.now());
+}
+
+/* ---- Kamera ---- */
 for(const [id,name] of CAMERAS){
   const a=el('a','camera',''),img=document.createElement('img');
   a.href='https://kamera.atlas.vegvesen.no/api/images/'+id;a.target='_blank';a.rel='noopener';
@@ -155,7 +343,8 @@ const loadCameras=()=>{for(const img of document.querySelectorAll('.camera img')
 
 /* Feiler hentingen, fjernes gamle tall. En utdatert «Ingen kø» er verre enn ingen. */
 const load=()=>{
-  loadCameras();
+  loadCameras();loadRoute();
+  loadRoads().catch(()=>{if(!$('roads').children.length)$('roads-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'});
   loadTimes().catch(()=>{roads=[];$('mine').replaceChildren();$('others').replaceChildren();$('more').hidden=true;$('status').textContent='Får ikke hentet reisetidene nå. Prøver igjen om litt.'});
 };
 load();
