@@ -59,6 +59,43 @@ const tibber=(()=>{
     }
     return best;
   }
+  /* Sanntid fra Pulse. show får hver måling, eller null når den mangler. Forbindelsen skal bare være åpen mens siden vises,
+     og ventetiden øker når Tibber ikke svarer. */
+  function live(show,badKey=()=>{}){
+    let socket=null,retry=null,silence=null,failures=0,run=0;
+    function close(){
+      run++;clearTimeout(retry);clearTimeout(silence);
+      if(socket){socket.onclose=socket.onmessage=null;socket.close();socket=null}
+    }
+    function lost(mine){
+      if(mine!==run)return;
+      close();show(null);
+      retry=setTimeout(open,Math.min(600e3,5e3*2**failures++)*(1+Math.random()/2));
+    }
+    async function open(){
+      close();
+      if(!account()||!account().live)return;
+      const {token,home}=account(),mine=run;
+      try{
+        const {viewer}=await ask('{viewer{websocketSubscriptionUrl}}');
+        if(mine!==run)return;
+        const ws=socket=new WebSocket(viewer.websocketSubscriptionUrl,'graphql-transport-ws');
+        const alive=()=>{clearTimeout(silence);silence=setTimeout(()=>lost(mine),60e3)};
+        alive();
+        ws.onopen=()=>ws.send(JSON.stringify({type:'connection_init',payload:{token}}));
+        ws.onclose=()=>lost(mine);
+        ws.onmessage=e=>{
+          const m=JSON.parse(e.data);
+          if(m.type==='connection_ack')ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:'subscription($home:ID!){liveMeasurement(homeId:$home){timestamp power accumulatedConsumption accumulatedCost}}',variables:{home}}}));
+          else if(m.type==='ping')ws.send('{"type":"pong"}');
+          else if(m.type==='error'||m.type==='complete')lost(mine);
+          else if(m.type==='next'&&m.payload.data&&m.payload.data.liveMeasurement){alive();failures=0;show(m.payload.data.liveMeasurement)}
+        };
+      }catch(e){if(mine!==run)return;if(e.badKey){close();show(null);badKey()}else lost(mine)}
+    }
+    return {start(){failures=0;open()},stop:close};
+  }
+  const power=w=>w<1000?Math.round(w)+' W':(w/1000).toLocaleString('nb-NO',{minimumFractionDigits:1,maximumFractionDigits:1})+' kW';
   const hour=t=>String(new Date(t).getHours()).padStart(2,'0');
   function when({from,to}){
     if(from<=Date.now())return 'nå, til kl. '+hour(to);
@@ -66,5 +103,5 @@ const tibber=(()=>{
     return (tomorrow?start.getHours()<6?'i natt ':'i morgen ':'')+'kl. '+hour(from)+'–'+hour(to);
   }
   const ore=n=>Math.round(n)+' øre';
-  return {account,ask,connect,disconnect,prices,loadPrices,current,cheapest,when,hour,ore,HOUR};
+  return {account,ask,connect,disconnect,prices,loadPrices,current,cheapest,when,hour,ore,power,live,HOUR};
 })();

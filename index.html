@@ -46,9 +46,10 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
 #lines{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin:14px 16px 0;pointer-events:none}
 #lines:not(:has(>:not(:empty))){display:none}
-#waste,#power{padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7}
-#waste:empty,#power:empty{display:none}
-#waste b,#power b{font-weight:600;color:#e2d4d0}
+#waste,#usage,#power{padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7}
+#waste:empty,#usage:empty,#power:empty{display:none}
+#usage{font-variant-numeric:tabular-nums}
+#waste b,#usage b,#power b{font-weight:600;color:#e2d4d0}
 #waste.soon{background:#d3b076;color:#1a151e;font-size:24px}
 #waste.soon b{color:inherit}
 #waste small{display:block;font-size:14px}
@@ -72,7 +73,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <body>
 <div id="home">
 <div id="temps"></div>
-<div id="lines"><div id="waste" role="status"></div><div id="power"></div></div>
+<div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <main id="pages"></main>
 </div>
@@ -225,6 +226,14 @@ function showPower(){
   if(!now)return $('power').replaceChildren();
   $('power').replaceChildren('Strøm nå ',el('b',tibber.ore(now.price)),best?', billigst '+tibber.when(best):'');
 }
+/* Forbruket akkurat nå, fra Pulse. Tallet byttes høyst hvert tiende sekund, så siden er rolig. Mangler målingen, vises ingenting. */
+let usageShown=0;
+const usage=tibber.live(d=>{
+  if(!d){usageShown=0;return $('usage').replaceChildren()}
+  if(Date.now()-usageShown<10e3)return;
+  usageShown=Date.now();
+  $('usage').replaceChildren('Bruker nå ',el('b',tibber.power(d.power)),', '+Math.round(d.accumulatedConsumption)+' kWh i dag');
+});
 const showTemps=()=>{showInside();showWaste();showPower();showForecast()};
 async function loadInside(){
   const key=store.get('temp_key');
@@ -256,9 +265,10 @@ async function loadOutside(){
 const loadTemps=()=>{for(const load of [loadInside,loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
 takeLink();takeWaste();showTemps();loadTemps();
+if(!document.hidden)usage.start();
 addEventListener('resize',showTemps);
 addEventListener('hashchange',()=>{takeLink();takeWaste();loadTemps()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTemps()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadTemps();usage.start()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 </script>
 </body>

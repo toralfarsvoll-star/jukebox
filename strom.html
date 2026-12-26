@@ -137,49 +137,16 @@ async function loadDays(){
   days=viewer.home.consumption.nodes;daysLoaded=Date.now();
 }
 
-/* Sanntid fra Pulse. Forbindelsen er bare åpen mens siden vises, og ventetiden øker når den ikke får svar. */
-let socket=null,retry=null,silence=null,failures=0,run=0;
-function stopLive(){
-  run++;clearTimeout(retry);clearTimeout(silence);
-  if(socket){socket.onclose=socket.onmessage=null;socket.close();socket=null}
-}
-function lostLive(mine){
-  if(mine!==run)return;
-  stopLive();
-  $('power').textContent='–';$('power-note').textContent='Ingen kontakt med Pulse nå, prøver igjen';
-  retry=setTimeout(startLive,Math.min(600e3,5e3*2**failures++)*(1+Math.random()/2));
-}
-async function startLive(){
-  stopLive();
-  const {token,home,live}=tibber.account(),mine=run;
-  if(!live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse';return}
-  try{
-    const {viewer}=await tibber.ask('{viewer{websocketSubscriptionUrl}}');
-    if(mine!==run)return;
-    const ws=socket=new WebSocket(viewer.websocketSubscriptionUrl,'graphql-transport-ws');
-    const alive=()=>{clearTimeout(silence);silence=setTimeout(()=>lostLive(mine),60e3)};
-    alive();
-    ws.onopen=()=>ws.send(JSON.stringify({type:'connection_init',payload:{token}}));
-    ws.onclose=()=>lostLive(mine);
-    ws.onmessage=e=>{
-      const m=JSON.parse(e.data);
-      if(m.type==='connection_ack')ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:'subscription($home:ID!){liveMeasurement(homeId:$home){timestamp power accumulatedConsumption accumulatedCost}}',variables:{home}}}));
-      else if(m.type==='ping')ws.send('{"type":"pong"}');
-      else if(m.type==='error'||m.type==='complete')lostLive(mine);
-      else if(m.type==='next'&&m.payload.data&&m.payload.data.liveMeasurement){
-        const d=m.payload.data.liveMeasurement;
-        alive();failures=0;
-        $('power').textContent=d.power<1000?number(d.power)+' W':number(d.power/1000,1)+' kW';
-        $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
-        $('today').textContent=number(d.accumulatedConsumption,1)+' kWh';
-        $('today-cost').textContent=d.accumulatedCost==null?'':number(d.accumulatedCost,2)+' kr';
-      }
-    };
-  }catch(e){e.badKey?rejected():lostLive(mine)}
-}
+const live=tibber.live(d=>{
+  if(!d){$('power').textContent='–';$('power-note').textContent='Ingen kontakt med Pulse nå, prøver igjen';return}
+  $('power').textContent=tibber.power(d.power);
+  $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
+  $('today').textContent=number(d.accumulatedConsumption,1)+' kWh';
+  $('today-cost').textContent=d.accumulatedCost==null?'':number(d.accumulatedCost,2)+' kr';
+},rejected);
 
 function rejected(){
-  stopLive();tibber.disconnect();show();
+  live.stop();tibber.disconnect();show();
   $('message').textContent='Tibber godtar ikke nøkkelen lenger. Lag en ny og lim den inn.';
 }
 function load(){
@@ -192,7 +159,7 @@ function show(){
   $('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
   if(on)showPrices();
 }
-function start(){show();if(tibber.account()){load();startLive()}}
+function start(){show();if(tibber.account()){load();live.start();if(!tibber.account().live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse'}}}
 $('form').onsubmit=async e=>{
   e.preventDefault();
   $('save').disabled=true;$('message').textContent='';
@@ -203,11 +170,11 @@ $('form').onsubmit=async e=>{
 $('leave').onclick=()=>{
   if(!confirm('Slette Tibber-nøkkelen fra denne enheten?'))return;
   /* Last siden på nytt, så ingen tall blir igjen. */
-  stopLive();tibber.disconnect();location.reload();
+  live.stop();tibber.disconnect();location.reload();
 };
 start();
 addEventListener('resize',()=>{if(tibber.account()){showPrices();showDays()}});
-document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)stopLive();else{failures=0;showPrices();load();startLive()}});
+document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)live.stop();else{showPrices();load();live.start()}});
 setInterval(()=>{if(!document.hidden&&tibber.account()){showPrices();load()}},60e3);
 </script>
 </body>
