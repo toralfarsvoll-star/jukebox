@@ -46,19 +46,33 @@ const tibber=(()=>{
     write('tibber_prices',[...hours].map(([time,all])=>({time,price:all.reduce((a,b)=>a+b,0)/all.length})).sort((a,b)=>a.time-b.time));
   }
   const current=()=>prices().find(p=>p.time<=Date.now()&&p.time+HOUR>Date.now());
-  /* De tre billigste timene på rad som ikke er over. Er forskjellen liten, er det ingenting å vente på. */
-  function cheapest(){
-    const left=prices().filter(p=>p.time+HOUR>Date.now());
-    if(left.length<4)return null;
-    const all=left.map(p=>p.price);
-    if(Math.max(...all)-Math.min(...all)<10)return null;
-    let best=null;
-    for(let i=0;i+3<=left.length;i++){
-      const sum=all[i]+all[i+1]+all[i+2];
-      if(!best||sum<best.sum)best={sum,from:left[i].time,to:left[i+2].time+HOUR};
-    }
-    return best;
+  /* Det strømmen koster til sammen, med mva. Alt er øre per kWh, bortsett fra beløpene per måned i kroner.
+     norgespris: fast pris fra staten. paslag og abonnement: Tibber. dag, natt og kapasitet: nettleie fra Lnett. avgift: forbruksavgift og Enova.
+     Satsene gjelder ett år om gangen. Mangler året her, vises ingen totalpris. Forbruk over 5000 kWh i måneden får ikke Norgespris og er ikke regnet med.
+     Kilder: l-nett.no/nettleie/priser-og-vilkar-privat, tibber.com/no, elhub.no/stromkunde/norgespris */
+  const RATES={
+    2026:{norgespris:50,paslag:3.4,abonnement:49,dag:32,natt:17,avgift:8.91+1.25,kapasitet:[[2,150],[5,250],[10,400],[15,650],[20,900],[25,1150],[50,2150]]},
+    2027:{norgespris:56.25,paslag:5.2,abonnement:49,dag:34.5,natt:19.5,avgift:9.15+1.25,kapasitet:[[2,165],[5,275],[10,440],[15,715],[20,990],[25,1265],[50,2365]]}
+  };
+  const rates=time=>RATES[new Date(time).getFullYear()];
+  /* Helligdager har samme nettleie som natt og helg. Påsken regnes ut (Gauss/Butcher), og de bevegelige dagene følger den. */
+  function holiday(d){
+    const y=d.getFullYear(),a=y%19,b=Math.floor(y/100),c=y%100,e=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30;
+    const l=(32+2*(b%4)+2*Math.floor(c/4)-e-c%4)%7,m=Math.floor((a+11*e+22*l)/451),n=e+l-7*m+114;
+    const day=x=>Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5),easter=day(new Date(y,Math.floor(n/31)-1,n%31+1));
+    return [-3,-2,0,1,39,49,50].includes(day(d)-easter)||['1.1','1.5','17.5','25.12','26.12'].includes(d.getDate()+'.'+(d.getMonth()+1));
   }
+  const cheapGrid=time=>{const d=new Date(time);return d.getHours()<6||d.getHours()>=22||d.getDay()%6===0||holiday(d)};
+  const grid=time=>{const r=rates(time);return r?(cheapGrid(time)?r.natt:r.dag)+r.avgift:null};
+  const total=time=>{const r=rates(time);return r?r.norgespris+r.paslag+grid(time):null};
+  /* Kapasitetsleddet følger snittet av de tre døgnene med høyest forbruk i én time. */
+  function capacity(peaks,time){
+    const r=rates(time),top=[...peaks].sort((a,b)=>b-a).slice(0,3);
+    if(!r||!top.length)return null;
+    const average=top.reduce((a,b)=>a+b,0)/top.length,step=r.kapasitet.findIndex(([below])=>average<below);
+    return step<0?null:{average,from:step?r.kapasitet[step-1][0]:0,to:r.kapasitet[step][0],price:r.kapasitet[step][1]};
+  }
+
   /* Sanntid fra Pulse. show får hver måling, eller null når den mangler. Forbindelsen skal bare være åpen mens siden vises,
      og ventetiden øker når Tibber ikke svarer. */
   function live(show,badKey=()=>{}){
@@ -97,11 +111,6 @@ const tibber=(()=>{
   }
   const power=w=>w<1000?Math.round(w)+' W':(w/1000).toLocaleString('nb-NO',{minimumFractionDigits:1,maximumFractionDigits:1})+' kW';
   const hour=t=>String(new Date(t).getHours()).padStart(2,'0');
-  function when({from,to}){
-    if(from<=Date.now())return 'nå, til kl. '+hour(to);
-    const start=new Date(from),tomorrow=start.getDate()!==new Date().getDate();
-    return (tomorrow?start.getHours()<6?'i natt ':'i morgen ':'')+'kl. '+hour(from)+'–'+hour(to);
-  }
   const ore=n=>Math.round(n)+' øre';
-  return {account,ask,connect,disconnect,prices,loadPrices,current,cheapest,when,hour,ore,power,live,HOUR};
+  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,HOUR};
 })();

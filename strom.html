@@ -23,12 +23,21 @@ h2{font-size:18px;font-weight:600}
 [hidden]{display:none!important}
 section,.card{border-radius:16px;background:#26202bd9;padding:14px 20px}
 section{margin-top:16px}
-#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .card span,.card small{display:block}
 .card span,.soft{color:#ae9ca7}
 .card b{display:block;font-size:40px;font-weight:600;line-height:1.2}
 .card small{font-size:15px;color:#ae9ca7}
-#best{color:#a3bfa6}
+#key-total{color:#d3b076}
+table{width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;color:#ae9ca7}
+td,th{padding:7px 0;text-align:right;border-top:1px solid #e2d4d01f}
+td:first-child,th:first-child{text-align:left}
+td:not(:first-child){white-space:nowrap}
+thead th{border:0;font-size:15px}
+.sum td{font-weight:600;font-size:19px}
+.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;align-items:start;margin-top:16px}
+.columns section{margin:0}
 section svg{display:block;width:100%;height:210px;margin-top:8px;overflow:visible}
 section text{font-size:14px;fill:#ae9ca7;text-anchor:middle}
 section .strong{font-weight:600;fill:#e2d4d0}
@@ -46,7 +55,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 footer p{flex:1 1 300px}
 footer button{background:#352b3a;font-size:15px}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
-@media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px 14px}.card:first-child{grid-column:1/-1}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
+@media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px 14px}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -73,13 +82,17 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="cards">
 <div class="card"><span>Bruker nå</span><b id="power">–</b><small id="power-note">Kobler til …</small></div>
 <div class="card"><span>Brukt i dag</span><b id="today">–</b><small id="today-cost"></small></div>
-<div class="card"><span>Pris nå</span><b id="price">–</b><small id="price-note"></small></div>
+<div class="card"><span>Tibber viser</span><b id="price">–</b><small id="price-note"></small></div>
+<div class="card"><span>Du betaler totalt</span><b id="total">–</b><small id="total-note"></small></div>
 </div>
-<section><h2>Pris per time</h2><p id="best"></p><p class="soft" id="chart-note"></p><svg id="chart" role="img"></svg></section>
-<section><h2>Siste sju dager</h2><p class="soft" id="days-note">Henter …</p><svg id="days" role="img"></svg></section>
+<section><h2>Pris per time</h2><p class="soft" id="chart-note">Søyler: det Tibber viser. <span id="key-total">Linje: totalt, med nettleie.</span></p><svg id="chart" role="img"></svg></section>
+<div class="columns">
+<section><h2 id="month-title">Denne måneden</h2><p class="soft" id="month-note">Henter …</p><table id="month"></table></section>
+<section><h2>Siste sju dager</h2><p class="soft" id="days-note">Henter …</p><table id="days"></table></section>
+</div>
 </div>
 </main>
-<footer id="footer" hidden><p>Tall fra Tibber. Pris og kostnad er uten nettleie, strømstøtte og Norgespris.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
+<footer id="footer" hidden><p>«Tibber» er spotpris fra Tibber, uten nettleie og Norgespris. «Totalt» er Norgespris, påslag til Tibber, nettleie fra Lnett og avgifter. De faste beløpene per måned er bare med under måneden.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
 <script src="tibber.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -89,52 +102,102 @@ const bar=(x,y,w,h,fill)=>'<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width
 const canvas=id=>{const svg=$(id),width=svg.clientWidth;svg.setAttribute('viewBox','0 0 '+width+' 210');return [svg,width]};
 
 function showPrices(){
-  const all=tibber.prices(),now=tibber.current(),best=tibber.cheapest();
+  const all=tibber.prices(),now=tibber.current(),total=tibber.total(Date.now());
   $('price').textContent=now?tibber.ore(now.price):'–';
   $('price-note').textContent=now?'per kWh, til kl. '+tibber.hour(now.time+tibber.HOUR):'Fikk ikke hentet prisen';
-  $('best').textContent=best?'Billigst '+tibber.when(best):'';
-  $('chart-note').textContent=!all.length?'Prisene er ikke hentet ennå.':now&&!best?'Liten forskjell på timene framover.':'';
+  $('total').textContent=total==null?'–':tibber.ore(total);
+  $('total-note').textContent=total==null?'Satsene for i år mangler':'per kWh, '+Math.round(tibber.grid(Date.now()))+' øre er nettleie';
   /* Når prisene for i morgen er kommet, er det bare tiden framover som er nyttig. */
   const midnight=new Date().setHours(24,0,0,0),next=all.some(p=>p.time>=midnight);
   const shown=next&&now?all.filter(p=>p.time>=now.time):all;
   const [svg,width]=canvas('chart');
   if(!shown.length)return svg.replaceChildren();
-  const values=shown.map(p=>p.price),high=Math.max(10,...values),low=Math.min(0,...values);
+  const values=shown.map(p=>p.price),totals=shown.map(p=>tibber.total(p.time)),known=totals.filter(v=>v!=null);
+  const high=Math.max(10,...values,...known),low=Math.min(0,...values);
   const slot=width/shown.length,y=v=>24+(high-v)/(high-low)*150,step=slot<14?6:slot<30?3:2;
   let marks='';
   shown.forEach((p,i)=>{
-    const cheap=best&&p.time>=best.from&&p.time<best.to,isNow=now&&p.time===now.time;
-    marks+=bar(i*slot+1,Math.min(y(p.price),y(0)),slot-2,Math.abs(y(p.price)-y(0)),isNow?'#c99a80':cheap?'#8fae95':'#6f667f');
+    const isNow=now&&p.time===now.time;
+    marks+=bar(i*slot+1,Math.min(y(p.price),y(0)),slot-2,Math.abs(y(p.price)-y(0)),isNow?'#c99a80':'#6f667f');
     if(new Date(p.time).getHours()%step===0&&!(isNow||i===1&&now&&shown[0].time===now.time))marks+=text((i+.5)*slot,196,tibber.hour(p.time));
     if(isNow)marks+=text(Math.max(12,(i+.5)*slot),196,'Nå','strong');
-    if(p.time===midnight&&i)marks+='<path d="M'+(i*slot).toFixed(1)+' 8V178" stroke="#e2d4d0" stroke-opacity=".3"/>'+'<text x="'+(i*slot+6).toFixed(1)+'" y="16" style="text-anchor:start">I morgen</text>';
+    if(p.time===midnight&&i)marks+='<path d="M'+(i*slot).toFixed(1)+' 2V178" stroke="#e2d4d0" stroke-opacity=".3"/>'+'<text x="'+(i*slot+6).toFixed(1)+'" y="10" style="text-anchor:start">I morgen</text>';
   });
+  if(known.length===totals.length)marks+='<path d="'+totals.map((v,i)=>(i?'L':'M')+(i*slot).toFixed(1)+' '+y(v).toFixed(1)+'H'+((i+1)*slot).toFixed(1)).join('')+'" fill="none" stroke="#26202b" stroke-width="6"/><path d="'+totals.map((v,i)=>(i?'L':'M')+(i*slot).toFixed(1)+' '+y(v).toFixed(1)+'H'+((i+1)*slot).toFixed(1)).join('')+'" fill="none" stroke="#d3b076" stroke-width="3"/>';
   /* Tall på dyreste og billigste time, så høyden kan leses. */
-  for(const v of new Set([Math.max(...values),Math.min(...values)])){const i=values.indexOf(v);marks+=text(Math.min(width-14,Math.max(14,(i+.5)*slot)),Math.min(y(v),y(0))-6,Math.round(v),'strong')}
+  for(const v of new Set([Math.max(...values),Math.min(...values)])){const i=values.indexOf(v);marks+='<text x="'+Math.min(width-14,Math.max(14,(i+.5)*slot)).toFixed(1)+'" y="'+(Math.min(y(v),y(0))+18).toFixed(1)+'" class="strong">'+Math.round(v)+'</text>'}
   svg.innerHTML=marks;
-  svg.setAttribute('aria-label','Pris per time, fra '+tibber.ore(Math.min(...values))+' til '+tibber.ore(Math.max(...values)));
+  svg.setAttribute('aria-label','Tibbers pris per time, fra '+tibber.ore(Math.min(...values))+' til '+tibber.ore(Math.max(...values))+(known.length?'. Totalt fra '+tibber.ore(Math.min(...known))+' til '+tibber.ore(Math.max(...known)):''));
 }
 
-let days=null,daysLoaded=0;
-function showDays(){
-  if(!days)return;
-  const known=days.filter(d=>d.consumption!=null),[svg,width]=canvas('days');
-  if(!known.length){$('days-note').textContent='Tibber har ingen tall for de siste dagene ennå.';return svg.replaceChildren()}
-  const cost=known.reduce((a,d)=>a+(d.cost||0),0);
-  $('days-note').textContent=number(known.reduce((a,d)=>a+d.consumption,0))+' kWh, '+number(cost)+' kr til sammen'+(known.length<days.length?' (noen dager mangler)':'');
-  const most=Math.max(1,...known.map(d=>d.consumption)),slot=width/days.length;
-  svg.innerHTML=days.map((d,i)=>{
-    const x=(i+.5)*slot,name=new Date(d.from).toLocaleDateString('nb-NO',{weekday:'short'}).replace('.','');
-    if(d.consumption==null)return text(x,150,'mangler')+text(x,180,name);
-    const h=120*d.consumption/most;
-    return bar(x-Math.min(36,slot*.35),160-h,Math.min(72,slot*.7),h,'#6f667f')+text(x,152-h,number(d.consumption)+(slot<60?'':' kWh'),'strong')+text(x,180,name)+(d.cost==null?'':text(x,199,number(d.cost)+' kr'));
-  }).join('');
-  svg.setAttribute('aria-label','Forbruk per dag de siste sju dagene');
+/* Forbruket time for time, siden nettleien er ulik dag og natt. Tibber gir høyst 744 timer, altså 31 døgn. */
+let hours=null,hoursLoaded=0;
+const kr=n=>number(n)+' kr';
+const dayStart=t=>new Date(t).setHours(0,0,0,0);
+const rows=(id,head,body)=>{
+  const row=(cells,tag,name)=>{const tr=document.createElement('tr');if(name)tr.className=name;tr.append(...cells.map(c=>{const e=document.createElement(tag);e.textContent=c;return e}));return tr};
+  const thead=document.createElement('thead'),tbody=document.createElement('tbody');
+  if(head)thead.append(row(head,'th'));
+  tbody.append(...body.map(([cells,name])=>row(cells,'td',name)));
+  $(id).replaceChildren(thead,tbody);
+};
+function sum(list){
+  const all={kwh:0,tibber:0,power:0,grid:0,total:0};
+  for(const h of list){
+    const r=tibber.rates(h.time);
+    all.kwh+=h.kwh;all.tibber+=h.cost;
+    if(r){all.power+=h.kwh*(r.norgespris+r.paslag)/100;all.grid+=h.kwh*tibber.grid(h.time)/100;all.total+=h.kwh*tibber.total(h.time)/100}
+    else all.total=NaN;
+  }
+  return all;
 }
-async function loadDays(){
-  if(days&&Date.now()-daysLoaded<60*60e3)return;
-  const {viewer}=await tibber.ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:DAILY,last:7){nodes{from cost consumption}}}}}',{home:tibber.account().home});
-  days=viewer.home.consumption.nodes;daysLoaded=Date.now();
+const orDash=(n)=>Number.isNaN(n)?'–':kr(n);
+function showUse(){
+  if(!hours)return;
+  const today=dayStart(Date.now()),list=[];
+  for(let i=1;i<=7;i++){const d=new Date(today);d.setDate(d.getDate()-i);list.push(d.getTime())}
+  const empty='Tibber har ingen tall ennå.';
+  let missing=false;
+  const body=list.map(t=>{
+    const own=hours.filter(h=>dayStart(h.time)===t),name=new Date(t).toLocaleDateString('nb-NO',{weekday:'long'}),s=sum(own);
+    if(own.length<23)missing=true;
+    return [[name+(own.length&&own.length<23?' *':''),...(own.length?[number(s.kwh)+' kWh',kr(s.tibber),orDash(s.total)]:['–','–','–'])]];
+  });
+  $('days-note').textContent=!hours.length?empty:missing?'Noen timer mangler hos Tibber.':'Uten faste beløp per måned.';
+  rows('days',['','Brukt','Tibber','Totalt'],body);
+
+  /* Tidlig den første i måneden finnes det ingen timer ennå. */
+  const first=new Date(today);first.setDate(1);
+  const month=hours.filter(h=>h.time>=first.getTime());
+  $('month-title').textContent=new Date().toLocaleDateString('nb-NO',{month:'long'}).replace(/^./,c=>c.toUpperCase())+' så langt';
+  if(!month.length){$('month-note').textContent=empty;return $('month').replaceChildren()}
+  const s=sum(month),r=tibber.rates(today),peaks=new Map();
+  for(const h of month)peaks.set(dayStart(h.time),Math.max(peaks.get(dayStart(h.time))||0,h.kwh));
+  const step=tibber.capacity(peaks.values(),today),end=month[month.length-1].time+tibber.HOUR;
+  $('month-note').textContent='Fram til '+new Date(end-1).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+(new Date(end).getHours()?tibber.hour(end):'24');
+  rows('month',null,[
+    [['Brukt',number(s.kwh)+' kWh']],
+    [['Tibber viser',kr(s.tibber)],'sum'],
+    ...(r&&step?[
+      [['Strøm til Norgespris, med påslag',kr(s.power)]],
+      [['Nettleie og avgifter per kWh',kr(s.grid)]],
+      [['Kapasitetsledd, trinn '+step.from+'–'+step.to+' kW',kr(step.price)]],
+      [['Abonnement hos Tibber',kr(r.abonnement)]],
+      [['Du betaler totalt',kr(Math.round(s.power)+Math.round(s.grid)+step.price+r.abonnement)],'sum']
+    ]:[[['Du betaler totalt','–'],'sum']])
+  ]);
+}
+async function loadUse(){
+  if(hours&&Date.now()-hoursLoaded<60*60e3)return;
+  const {viewer}=await tibber.ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:HOURLY,last:744){nodes{from cost consumption}}}}}',{home:tibber.account().home});
+  hours=viewer.home.consumption.nodes.filter(n=>n&&n.consumption!=null).map(n=>({time:Date.parse(n.from),kwh:n.consumption,cost:n.cost||0}));
+  hoursLoaded=Date.now();
+}
+/* Pulse gir bare summen for dagen, så den fordeles likt på timene som har gått. Derfor «ca.». */
+function costToday(kwh,time){
+  let sum=0,count=0;
+  for(let t=dayStart(time);t<=time;t+=tibber.HOUR){const c=tibber.total(t);if(c==null)return null;sum+=c;count++}
+  return kwh*sum/count/100;
 }
 
 const live=tibber.live(d=>{
@@ -142,7 +205,8 @@ const live=tibber.live(d=>{
   $('power').textContent=tibber.power(d.power);
   $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
   $('today').textContent=number(d.accumulatedConsumption,1)+' kWh';
-  $('today-cost').textContent=d.accumulatedCost==null?'':number(d.accumulatedCost,2)+' kr';
+  const cost=costToday(d.accumulatedConsumption,Date.parse(d.timestamp));
+  $('today-cost').textContent=[d.accumulatedCost==null?'':'Tibber '+kr(d.accumulatedCost),cost==null?'':'totalt ca. '+kr(cost)].filter(Boolean).join(', ');
 },rejected);
 
 function rejected(){
@@ -152,7 +216,7 @@ function rejected(){
 function load(){
   if(!tibber.account())return;
   tibber.loadPrices().then(showPrices).catch(e=>e.badKey?rejected():showPrices());
-  loadDays().then(showDays).catch(e=>{if(e.badKey)rejected();else if(!days)$('days-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
+  loadUse().then(showUse).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
 }
 function show(){
   const on=!!tibber.account();
@@ -173,7 +237,7 @@ $('leave').onclick=()=>{
   live.stop();tibber.disconnect();location.reload();
 };
 start();
-addEventListener('resize',()=>{if(tibber.account()){showPrices();showDays()}});
+addEventListener('resize',()=>{if(tibber.account())showPrices()});
 document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)live.stop();else{showPrices();load();live.start()}});
 setInterval(()=>{if(!document.hidden&&tibber.account()){showPrices();load()}},60e3);
 </script>
