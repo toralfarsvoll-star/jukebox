@@ -102,7 +102,7 @@ document.oncontextmenu=e=>e.preventDefault();
 const INSIDE_URLS=['https://api.github.com/repos/toralfarsvoll-star/jukebox-data/contents/temp.json','https://raw.githubusercontent.com/toralfarsvoll-star/jukebox-data/main/temp.json'];
 const OUTSIDE_URL='https://api.met.no/weatherapi/locationforecast/2.0/compact';
 const CITY='58.97,5.73'; /* Stavanger sentrum, grovt avrundet. */
-const MINUTE=60e3,LATE=20*MINUTE,GONE=180*MINUTE;
+const MINUTE=60e3,GONE=180*MINUTE;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const saved=k=>{try{return JSON.parse(store.get(k))}catch(e){return null}};
@@ -117,12 +117,12 @@ function takeLink(){
 const el=(tag,text,...children)=>{const e=document.createElement(tag);e.textContent=text;e.append(...children);return e};
 const degrees=(n,decimals)=>(+n.toFixed(decimals)+0).toLocaleString('nb-NO')+'°';
 const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
-/* Øverst: det som er målt hjemme. */
+/* Øverst: det som er målt hjemme. Klokkeslettet er da PC-en leste målingene, ikke da siden hentet dem. */
 function showInside(){
   const age=inside?Date.now()-new Date(inside.updated):Infinity;
   if(age>GONE)return $('temps').replaceChildren();
   const cards=inside.sensors.map(s=>el('p','',el('span',s.name),el('b',degrees(s.temperature,1)),el('small',s.humidity+' % fukt')));
-  $('temps').replaceChildren(el('h2',age>LATE?'Målt hjemme kl. '+clock(inside.updated):'Målt hjemme nå'),el('div','',...cards));
+  $('temps').replaceChildren(el('h2','Målt hjemme, sist oppdatert kl. '+clock(inside.updated)),el('div','',...cards));
 }
 /* I midten, for seg selv: varselet for det neste døgnet. Hele grader, så det ikke forveksles med målingene.
    Temperatur, nedbør og vind har hver sin rad, siden de måles i ulike enheter. */
@@ -131,7 +131,7 @@ function showForecast(){
   /* Uten varsel står det hvorfor, så feilen ikke er usynlig. */
   if(hours.length<6)return $('forecast').replaceChildren(el('p',outsideFailed?'Får ikke hentet været fra Meteorologisk institutt. Prøver igjen av seg selv.':'Henter været fra Meteorologisk institutt …'));
   const last=hours.length-1;
-  $('forecast').innerHTML='<h2><span>Værvarsel'+(outside.place===CITY?' for Stavanger':'')+', neste '+last+' timer</span><small>Meteorologisk institutt</small></h2><svg role="img"></svg>';
+  $('forecast').innerHTML='<h2><span>Værvarsel'+(outside.place===CITY?' for Stavanger':'')+', neste '+last+' timer</span><small>Meteorologisk institutt'+(outside.updated?', oppdatert kl. '+clock(outside.updated):'')+'</small></h2><svg role="img"></svg>';
   const svg=$('forecast').querySelector('svg'),full=svg.clientWidth;
   /* Tegnes så stort som skjermen har plass til. */
   const others=matchMedia('(orientation:landscape) and (max-height:755px)').matches?411:580;
@@ -242,7 +242,7 @@ async function loadOutside(){
   store.set('weather',JSON.stringify(outside));
 }
 function readForecast(place,expires,body){
-  return {place,expires:Math.max(Date.parse(expires)||0,Date.now()+10*MINUTE),
+  return {place,expires:Math.max(Date.parse(expires)||0,Date.now()+10*MINUTE),updated:Date.parse(body.properties.meta?.updated_at)||0,
     hours:body.properties.timeseries.slice(0,40).map(({time,data})=>{
       const d=data.instant.details,next=data.next_1_hours;
       return {time:Date.parse(time),temp:d.air_temperature,wind:d.wind_speed,from:d.wind_from_direction,rain:next?next.details.precipitation_amount:0};
