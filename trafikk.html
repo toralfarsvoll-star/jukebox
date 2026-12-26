@@ -61,10 +61,6 @@ h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 #route input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radius:14px;background:#26202b;color:#e2d4d0;font:400 18px system-ui,sans-serif}
 #route #route-error{color:#e5a99b;font-size:16px}
 #route p:empty{display:none}
-#move{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:12px}
-#move>div:last-child{flex:1 1 260px}
-#qr{flex:none;width:min(300px,100%);padding:4px;border-radius:12px;background:#fff}
-#qr svg{display:block;width:100%;height:auto}
 #map{height:min(500px,65vh);border-radius:14px;background:#26202b;font:inherit}
 #map .leaflet-tile-pane{opacity:.9}
 #map .leaflet-bar a{width:44px;height:44px;line-height:44px;background:#352b3a;color:#e2d4d0;border-color:#4a3c50}
@@ -100,17 +96,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <label for="key">Nøkkel fra TomTom (kan stå tom)</label><input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
 <p>Lagres bare i denne nettleseren. Adressene sendes til TomTom når nøkkelen er fylt inn, og til Google når du åpner kartet. Uten nøkkel får du bare kartknappene.</p>
 <p id="route-error" role="alert"></p>
-<div class="links"><button class="go" id="save">Lagre</button><button class="go quiet" type="button" id="cancel">Avbryt</button><button class="go quiet" type="button" id="share">Bruk samme rute på en annen enhet</button></div>
+<div class="links"><button class="go" id="save">Lagre</button><button class="go quiet" type="button" id="cancel">Avbryt</button><a class="go quiet" id="share" href="enheter.html">Bruk på en annen enhet</a></div>
 </form>
-<div id="move" hidden>
-<div id="qr" role="img" aria-label="QR-kode med ruten"></div>
-<div>
-<b>Skann koden med kameraet på den andre enheten</b>
-<p>Åpne lenken som kommer opp. Da lagres ruten der, og du slipper å skrive noe.</p>
-<p>Ikke del koden eller lenken med andre. Den inneholder adressene dine og nøkkelen til TomTom.</p>
-<div class="links"><button class="go" type="button" id="copy">Kopier lenken</button><button class="go quiet" type="button" id="close">Lukk</button></div>
-</div>
-</div>
 <div class="links" id="route-links"></div>
 </section>
 <p id="status" role="status">Henter …</p>
@@ -256,9 +243,9 @@ async function travel(from,to){
   return {now:s.travelTimeInSeconds,usual:s.noTrafficTravelTimeInSeconds,known:true};
 }
 function showRoute(note){
-  const form=!$('setup').hidden||!$('move').hidden;
+  const form=!$('setup').hidden;
   $('ways').replaceChildren();$('route-links').replaceChildren();
-  $('route-note').textContent=form?'':note||(route?'':'Har du lagt inn ruten på en annen enhet? Trykk «Endre ruten» der, så kan du skanne en kode i stedet for å skrive.');
+  $('route-note').textContent=form?'':note||(route?'':'Har du lagt inn ruten på en annen enhet? Trykk «Andre enheter» nederst på startsiden der, så kan du skanne en kode i stedet for å skrive.');
   if(form)return;
   const edit=el('button','go'+(route?' quiet':''),route?'Endre ruten':'Legg inn ruten din');
   edit.type='button';edit.onclick=()=>{$('from').value=route?.from.text||'';$('to').value=route?.to.text||'';$('key').value=route?.key||'';$('route-error').textContent='';$('share').hidden=!route;$('setup').hidden=false;showRoute()};
@@ -300,13 +287,7 @@ $('setup').onsubmit=async e=>{
 };
 $('cancel').onclick=()=>{$('setup').hidden=true;answer=null;showRoute();loadRoute()};
 
-/* Ruten flyttes til andre enheter med en lenke (#rute=…), vist som QR-kode. Koden lages her i nettleseren, og det som står etter #,
-   sendes aldri til serveren. Mottakeren lagrer ruten og fjerner den fra adressen. */
-const routeLink=()=>{
-  const p=({text,name='',at=''})=>[text,name,at];
-  const raw=new TextEncoder().encode(JSON.stringify([route.key,...p(route.from),...p(route.to)]));
-  return location.origin+location.pathname+'#rute='+btoa(String.fromCharCode(...raw)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-};
+/* Eldre lenker med bare ruten (#rute=…). Nye lages på enheter.html, med hele oppsettet. */
 function readLink(){
   const m=location.hash.match(/^#rute=([\w-]+)$/);
   if(!m)return;
@@ -323,22 +304,8 @@ function readLink(){
     route=next;answer=null;
   }catch(e){alert('Lenken med ruten virker ikke. Lag en ny på enheten der ruten er lagt inn.')}
 }
-let moveTimer;
-function closeMove(){clearTimeout(moveTimer);$('move').hidden=true;$('qr').replaceChildren();$('copy').textContent='Kopier lenken';answer=null;showRoute();loadRoute()}
-$('share').onclick=async()=>{
-  try{if(!window.qrcode)await new Promise((ok,fail)=>{const js=document.createElement('script');js.src='qrcode.js';js.onload=ok;js.onerror=()=>{js.remove();fail()};document.head.append(js)})}
-  catch(e){$('route-error').textContent='Får ikke laget koden nå. Prøv igjen.';return}
-  const qr=qrcode(0,'L');
-  qr.addData(routeLink());qr.make();
-  $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});
-  $('setup').hidden=true;$('move').hidden=false;showRoute();
-  /* Koden skal ikke bli stående på en skjerm alle kan se. */
-  clearTimeout(moveTimer);moveTimer=setTimeout(closeMove,3*MINUTE);
-};
-$('copy').onclick=()=>navigator.clipboard.writeText(routeLink()).then(()=>{$('copy').textContent='Kopiert'},()=>{$('copy').textContent='Fikk ikke kopiert'});
-$('close').onclick=closeMove;
 readLink();
-addEventListener('hashchange',()=>{readLink();$('setup').hidden=true;closeMove();tryMap()});
+addEventListener('hashchange',()=>{readLink();$('setup').hidden=true;answer=null;showRoute();loadRoute();tryMap()});
 showRoute();
 
 /* ---- Veier ---- */
