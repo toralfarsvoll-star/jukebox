@@ -109,13 +109,14 @@ async function loadPolice(){
   const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn));
   show('police',fresh.map(t=>{
     const area=tidy(t.area).replace(/\.$/,''),[first,...later]=t.messages;
+    const place=[...new Set([area,tidy(t.municipality)])].filter(Boolean).join(', ');
     const count=later.length?'. '+later.length+(later.length===1?' oppdatering':' oppdateringer'):'';
-    return card(t.id,t.category+(area?', '+area:''),
+    return card(t.id,t.category+(place?', '+place:''),
       [el('small','',capital(when(Date.parse(first.createdOn)))+(t.isActive?'. Pågår':'')+count),el('span','text',tidy(first.text))],
       later.map(m=>clock(m.createdOn)+': '+tidy(m.text)),
       'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(t.id)+'/0','Åpne hos politiet');
   }),'Ingen meldinger det siste døgnet.');
-  $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Stavanger, siste døgn. Hentet ')+when(Date.parse(updated));
+  $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Sør-Vest, siste døgn. Hentet ')+when(Date.parse(updated));
 }
 
 /* ---- NRK ---- */
