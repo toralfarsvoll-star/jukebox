@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Radio</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px 20px 120px;color:#eef2ff;background:#141b3c;font-family:system-ui,sans-serif}
+main,header{max-width:1000px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+header a{display:flex;align-items:center;justify-content:center;gap:10px;min-width:48px;color:#fff;font-weight:600;font-size:18px;text-decoration:none;height:48px;border-radius:24px;background:#26305f}
+header a:last-child{margin-left:auto;padding:0 20px 0 8px}
+header img{width:34px;height:34px}
+svg{display:block;width:24px;height:24px;fill:#fff}
+h1{font-size:28px}
+h2{margin:32px 0 12px;font-size:18px;color:#b9c4f0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.list button{min-height:68px;padding:12px 16px;border:2px solid transparent;border-radius:14px;background:#26305f;color:#fff;font:600 18px system-ui,sans-serif;text-align:left;cursor:pointer}
+.list small{display:block;margin-top:3px;font-weight:400;font-size:14px;color:#b9c4f0}
+.list button.on{border-color:#ffd257;background:#37437d}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd257;outline-offset:2px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:20px;padding:14px 20px;background:#0c1129;border-top:1px solid #37437d}
+#bar[hidden]{display:none}
+#now{font-size:18px;font-weight:600}
+#state{font-size:14px;color:#b9c4f0}
+#stop{width:56px;height:56px;padding:16px;border:0;border-radius:50%;background:#ffd257;cursor:pointer}
+#stop svg{fill:#141b3c}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Radio</h1>
+<a href="jukebox.html"><img src="plate.svg" alt="">Jukebox</a>
+</header>
+<main>
+<div class="list" id="national"></div>
+<h2>P1 der du bor</h2>
+<div class="list" id="district"></div>
+</main>
+<div id="bar" hidden>
+<button id="stop" aria-label="Stopp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg></button>
+<div role="status"><div id="now"></div><div id="state"></div></div>
+</div>
+<audio id="audio" preload="none"></audio>
+<script>
+/* Direktestrømmer for privat bruk, fra NRKs egen oversikt: https://lyd.nrk.no/
+   Slutter alle kanalene å virke, har NRK trolig byttet STREAM-adressen. Se etter ny der. */
+const STREAM='https://lyd.nrk.no/icecast/mp3/high/s0w7hwn47m/';
+const NATIONAL=[
+  ['NRK P1','p1'],['NRK P1+','p1pluss'],['NRK P2','p2'],['NRK P3','p3'],['NRK P3 Musikk','p3musikk'],['NRK mP3','mp3'],
+  ['NRK Nyheter','nyheter'],['NRK Sport','sport'],['NRK Klassisk','klassisk'],['NRK Jazz','jazz'],['NRK Folkemusikk','folkemusikk'],
+  ['NRK Sápmi','sapmi'],['NRK Radio Super','radio_super','For barn']
+];
+const DISTRICT=[
+  ['Buskerud','p1_dk13'],['Finnmark','p1_dk2'],['Hordaland','p1_dk8'],['Innlandet','p1_dk14'],['Møre og Romsdal','p1_dk6'],
+  ['Nordland','p1_dk4'],['Rogaland','p1_dk9'],['Sogn og Fjordane','p1_dk7'],['Stor-Oslo','p1'],['Sørlandet','p1_dk10'],
+  ['Telemark','p1_dk11'],['Troms','p1_dk3'],['Trøndelag','p1_dk5'],['Vestfold','p1_dk12'],['Østfold','p1_dk15']
+];
+const $=id=>document.getElementById(id),audio=$('audio');
+let current=null;
+/* Sist brukte kanal starter av seg selv når radioen åpnes. */
+const last={get:()=>{try{return localStorage.getItem('radio_last')}catch(e){return null}},set:n=>{try{localStorage.setItem('radio_last',n)}catch(e){}}};
+
+function show(name,state){$('bar').hidden=!name;$('now').textContent=name||'';$('state').textContent=state||''}
+function select(button){
+  if(current)current.classList.remove('on');
+  current=button;
+  if(button)button.classList.add('on');
+}
+function stop(){select(null);audio.pause();audio.removeAttribute('src');audio.load();show()}
+function play(button,name,slug){
+  select(button);last.set(name);show(name,'Kobler til …');
+  audio.src=STREAM+slug;
+  audio.play().catch(e=>{if(current===button&&e.name==='NotAllowedError')$('state').textContent='Trykk på kanalen for å starte'});
+  if('mediaSession' in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'Direkte'});
+    for(const a of ['pause','stop'])try{navigator.mediaSession.setActionHandler(a,stop)}catch(e){}
+  }
+}
+audio.onplaying=()=>{if(current)$('state').textContent='Direkte'};
+audio.onwaiting=()=>{if(current)$('state').textContent='Kobler til …'};
+/* En direktesending har ingen slutt, så «ended» betyr at forbindelsen er brutt. */
+audio.onerror=audio.onended=()=>{if(current){select(null);$('state').textContent='Får ikke kontakt med kanalen. Prøv igjen.'}};
+$('stop').onclick=stop;
+
+function fill(id,channels,prefix){
+  for(const [label,slug,note] of channels){
+    const b=document.createElement('button');b.textContent=label;
+    if(note){const s=document.createElement('small');s.textContent=note;b.append(s)}
+    b.dataset.name=prefix+label;
+    b.onclick=()=>play(b,prefix+label,slug);
+    $(id).append(b);
+  }
+}
+fill('national',NATIONAL,'');fill('district',DISTRICT,'NRK P1 ');
+addEventListener('pagehide',stop);
+const resume=()=>{const b=[...document.querySelectorAll('.list button')].find(b=>b.dataset.name===last.get());if(b)b.click()};
+addEventListener('pageshow',resume);
+</script>
+</body>
+</html>
