@@ -25,7 +25,7 @@ h1{font-size:28px;font-weight:600}
 h2{font-size:18px;font-weight:600}
 .status{margin-bottom:10px;font-size:14px;color:#ae9ca7}
 .list{display:grid;gap:8px}
-#nrk{row-gap:8px}
+#nrk,#police{row-gap:8px}
 details,.empty{border-radius:14px;background:#26202bd9;overflow-wrap:anywhere}
 summary{position:relative;padding:12px 48px 12px 16px;border-radius:14px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -57,14 +57,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Nyheter</h1>
 <div id="tabs" role="tablist">
-<button type="button" role="tab" id="tab-now" aria-controls="now">Veier og politi</button>
+<button type="button" role="tab" id="tab-now" aria-controls="now">Politiloggen</button>
 <button type="button" role="tab" id="tab-local" aria-controls="local">Lokale nyheter</button>
 </div>
 </header>
 <main>
-<div class="columns" id="now" role="tabpanel" aria-labelledby="tab-now">
-<section><h2>Stengte veier</h2><p class="status" id="roads-status">Henter …</p><div class="list" id="roads"></div></section>
-<section><h2>Politiloggen</h2><p class="status" id="police-status">Henter …</p><div class="list" id="police"></div></section>
+<div id="now" role="tabpanel" aria-labelledby="tab-now">
+<section><h2>Politiloggen</h2><p class="status" id="police-status">Henter …</p><div class="columns" id="police"></div></section>
 </div>
 <div id="local" role="tabpanel" aria-labelledby="tab-local" hidden>
 <section><h2>NRK Rogaland</h2><p class="status" id="nrk-status">Henter …</p><div class="columns" id="nrk"></div></section>
@@ -72,13 +71,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <section class="papers"><h2>Lokalavisene</h2><div id="papers"><a class="go" href="https://www.aftenbladet.no/lokalt" target="_blank" rel="noopener">Stavanger Aftenblad</a><a class="go" href="https://www.rastavanger.no/" target="_blank" rel="noopener">RA Stavanger</a></div></section>
 </div>
 </main>
-<footer>Veier: Statens vegvesen. Politiloggen: Politiet. Begge under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Overskrifter: NRK.</footer>
+<footer>Politiloggen: Politiet, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Overskrifter: NRK.</footer>
 <script>
 const MINUTE=60e3,HOUR=60*MINUTE,DAY=24*HOUR;
-/* Veier i disse kommunene vises. */
-const PLACES=['Stavanger','Sandnes','Sola','Randaberg'];
-/* Området det spørres om: vest, sør, øst, nord. Må dekke kommunene over. */
-const ROADS_URL='https://ogckart-sn1.atlas.vegvesen.no/datex_3_1/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=datex_3_1%3ASituationSimple&maxFeatures=2000&outputFormat=application%2Fjson&bbox=5.3,58.7,6.6,59.4';
 /* Fylles av .github/workflows/politiloggen.yml */
 const POLICE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox/nyheter/politiloggen.json';
 const NRK_URL='https://www.nrk.no/rogaland.rss';
@@ -93,6 +88,11 @@ function when(t){
 const tidy=s=>(s||'').replace(/\s+/g,' ').trim();
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const show=(id,items,empty)=>$(id).replaceChildren(...items.length?items:[el('p','empty',empty)]);
+/* Faste kolonner, så ingen sak bytter plass når en annen åpnes. */
+function halves(cards){
+  const half=Math.ceil(cards.length/2);
+  return [cards.slice(0,half),cards.slice(half)].filter(part=>part.length).map(part=>{const c=el('div','list','');c.append(...part);return c});
+}
 
 /* En sak som kan trykkes på for mer. Åpne saker forblir åpne når listen hentes på nytt. */
 const open=new Set();
@@ -115,57 +115,6 @@ function tab(name){
 for(const t of TABS)$('tab-'+t).onclick=()=>tab(t);
 tab(TABS.includes(location.hash.slice(1))?location.hash.slice(1):TABS[0]);
 
-/* ---- Veier ---- */
-const CLOSED={roadClosed:'Stengt',overnightClosures:'Stengt om natten',closedPermanentlyForTheWinter:'Vinterstengt',
-  intermittentShortTermClosures:'Stengt i perioder',convoyService:'Kolonnekjøring',laneClosures:'Ett felt stengt'};
-/* Perioden veien er stengt nå, eller den neste som starter innen et døgn. */
-function period(p,now){
-  const list=[...(p.activePeriods||'').matchAll(/\[([^,\]]+),([^\]]+)\]/g)].map(m=>[Date.parse(m[1]),Date.parse(m[2])]);
-  if(!list.length)list.push([Date.parse(p.startTime),p.endTime?Date.parse(p.endTime):Infinity]);
-  list.sort((a,b)=>a[0]-b[0]);
-  /* En natt er delt i to ved midnatt. Slå delene sammen. */
-  const joined=[];
-  for(const [from,to] of list){const last=joined[joined.length-1];if(last&&from-last[1]<=MINUTE)last[1]=Math.max(last[1],to);else joined.push([from,to])}
-  return joined.find(([from,to])=>to>now&&from<now+DAY);
-}
-function roadItems(features,now){
-  const found=new Map();
-  for(const {properties:p} of features){
-    const place=p.locationDescription||'';
-    if(!PLACES.some(name=>place.includes('i '+name)))continue;
-    /* Vanlig veiarbeid og fartsgrenser tas ikke med. Uhell, hindringer og lignende gjør det. */
-    const type=(p.secondaryTypes||'').split(',').find(t=>CLOSED[t]);
-    const incident=/Accident|Obstruction/.test(p.situationType);
-    if(!type&&!incident)continue;
-    const time=period(p,now);
-    if(!time)continue;
-    const rank=type?Object.keys(CLOSED).indexOf(type):1;
-    const old=found.get(p.situationId);
-    if(old&&old.rank<=rank)continue;
-    found.set(p.situationId,{id:p.situationId,at:[p.coordinatesForDisplayLatitude,p.coordinatesForDisplayLongitude],updated:Date.parse(p.lastUpdateTime),rank,place,time,label:type?CLOSED[type]:tidy((p.description||'').split('|')[0])||'Hendelse',text:p.description||''});
-  }
-  return [...found.values()].sort((a,b)=>a.rank-b.rank||a.time[0]-b.time[0]).slice(0,6).map(r=>{
-    /* «Fv. 1 A i Stavanger, Rogaland - fv. 1 B i Stavanger, Rogaland, i retning mot C» blir «Fv. 1 A – B, i retning mot C» */
-    const [start,...rest]=r.place.replace(/ i [^,]+, Rogaland/g,'').split(' - ');
-    const end=rest.join(' - ').replace(/^(fv\.|rv\.|ev\.)? ?[eE]?\d+ /i,'');
-    const same=start.replace(/^\S+ (\d+ )?/,'');
-    const place=!end||end===same?start:end.startsWith(same+',')?start+end.slice(same.length):start+' – '+end;
-    const [from,to]=r.time;
-    const time=from>now?'Fra '+when(from):to===Infinity?'':'Til '+(to-now>DAY?day(to):when(to));
-    const detour=/Omkjøring er skiltet/.test(r.text)?'Omkjøring er skiltet':'';
-    return card(r.id,place,[el('span','',from>now?r.label+' snart':r.label),el('small','',[time,detour].filter(Boolean).join('. '))],
-      [...r.text.split('|').map(tidy),r.updated?'Sist oppdatert '+when(r.updated)+'.':''],
-      r.at.every(Number.isFinite)?'https://www.google.com/maps/search/?api=1&query='+r.at.join(','):'','Vis på kart');
-  });
-}
-async function loadRoads(){
-  const r=await fetch(ROADS_URL);
-  if(!r.ok)throw 0;
-  const {features}=await r.json();
-  show('roads',roadItems(features,Date.now()),'Ingen stengte veier er meldt nå.');
-  $('roads-status').textContent=PLACES.slice(0,-1).join(', ')+' og '+PLACES[PLACES.length-1]+'. Hentet kl. '+clock(Date.now());
-}
-
 /* ---- Politiloggen ---- */
 async function loadPolice(){
   const r=await fetch(POLICE_URL,{cache:'no-cache'});
@@ -174,14 +123,14 @@ async function loadPolice(){
   /* Listen gjelder ett døgn. Er den eldre enn det, er den ikke nyheter lenger. */
   if(age>DAY)throw 0;
   const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn)).slice(0,5);
-  show('police',fresh.map(t=>{
+  show('police',halves(fresh.map(t=>{
     const area=tidy(t.area).replace(/\.$/,''),[first,...later]=t.messages;
     const count=later.length?'. '+later.length+(later.length===1?' oppdatering':' oppdateringer'):'';
     return card(t.id,t.category+(area?', '+area:''),
       [el('small','',capital(when(Date.parse(first.createdOn)))+(t.isActive?'. Pågår':'')+count),el('span','text',tidy(first.text))],
       later.map(m=>clock(m.createdOn)+': '+tidy(m.text)),
       'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(t.id)+'/0','Åpne hos politiet');
-  }),'Ingen meldinger det siste døgnet.');
+  })),'Ingen meldinger det siste døgnet.');
   $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Stavanger, siste døgn. Hentet ')+when(Date.parse(updated));
 }
 
@@ -194,14 +143,12 @@ async function loadNrk(){
   const cards=items.map(i=>({title:get(i,'title'),link:get(i,'link'),text:tidy(get(i,'description')),time:Date.parse(get(i,'pubDate'))}))
     .filter(n=>n.link.startsWith('https://www.nrk.no/')).sort((a,b)=>b.time-a.time).slice(0,12)
     .map(n=>card(n.link,n.title,[el('small','',capital(when(n.time)))],[n.text],n.link,'Les hele saken hos NRK'));
-  /* Faste kolonner, så ingen sak bytter plass når en annen åpnes. */
-  const half=Math.ceil(cards.length/2);
-  show('nrk',cards.length?[cards.slice(0,half),cards.slice(half)].map(part=>{const c=el('div','list','');c.append(...part);return c}):[],'Ingen saker nå.');
+  show('nrk',halves(cards),'Ingen saker nå.');
   $('nrk-status').textContent='Hentet kl. '+clock(Date.now());
 }
 
 /* Hver del kan feile for seg. Det som alt vises, blir stående med klokkeslettet det ble hentet. */
-const load=()=>{for(const [id,get] of [['roads',loadRoads],['police',loadPolice],['nrk',loadNrk]])
+const load=()=>{for(const [id,get] of [['police',loadPolice],['nrk',loadNrk]])
   get().catch(()=>{if(!$(id).children.length)$(id+'-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'})};
 load();
 setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
