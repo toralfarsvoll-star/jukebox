@@ -12,20 +12,15 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
-header,main,footer{max-width:1100px;margin:0 auto}
+header,main,footer{max-width:1240px;margin:0 auto}
 header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
 header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
 header svg{width:24px;height:24px;fill:#e2d4d0}
 h1{font-size:28px;font-weight:600}
-[hidden]{display:none!important}
-#tabs{display:flex;gap:8px;margin-left:auto}
-#tabs button{height:48px;padding:0 20px;border:0;border-radius:24px;background:#26202b;color:#ae9ca7;font:500 17px system-ui,sans-serif;cursor:pointer}
-#tabs button[aria-selected=true]{background:#e2d4d0;color:#1a151e}
-.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px;align-items:start}
+.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 20px;align-items:start}
 h2{font-size:18px;font-weight:600}
 .status{margin-bottom:10px;font-size:14px;color:#ae9ca7}
 .list{display:grid;gap:8px}
-#nrk,#police{row-gap:8px}
 details,.empty{border-radius:14px;background:#26202bd9;overflow-wrap:anywhere}
 summary{position:relative;padding:12px 48px 12px 16px;border-radius:14px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -40,10 +35,8 @@ details[open] .text{display:block}
 .body p+p{margin-top:8px}
 .body p:empty{display:none}
 .go{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:8px 20px;border-radius:24px;background:#4a3c50;color:#e2d4d0;font-weight:500;text-decoration:none}
-#papers{display:flex;flex-wrap:wrap;gap:0 10px}
-.papers{margin-top:20px}
+.papers{display:flex;flex-wrap:wrap;gap:0 10px}
 .empty{padding:12px 16px;color:#ae9ca7}
-@media(max-width:600px){header{flex-wrap:wrap}#tabs{width:100%;margin:0}#tabs button{flex:1;padding:0 8px}}
 footer{margin-top:28px;font-size:13px;color:#ae9ca7}
 footer a{color:inherit}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
@@ -56,27 +49,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <header>
 <a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Nyheter</h1>
-<div id="tabs" role="tablist">
-<button type="button" role="tab" id="tab-now" aria-controls="now">Politiloggen</button>
-<button type="button" role="tab" id="tab-local" aria-controls="local">Lokale nyheter</button>
-</div>
 </header>
-<main>
-<div id="now" role="tabpanel" aria-labelledby="tab-now">
-<section><h2>Politiloggen</h2><p class="status" id="police-status">Henter …</p><div class="columns" id="police"></div></section>
-</div>
-<div id="local" role="tabpanel" aria-labelledby="tab-local" hidden>
-<section><h2>NRK Rogaland</h2><p class="status" id="nrk-status">Henter …</p><div class="columns" id="nrk"></div></section>
-<!-- Avisenes nyhetsstrømmer kan ikke leses fra andre nettsider, så her er bare lenker. -->
-<section class="papers"><h2>Lokalavisene</h2><div id="papers"><a class="go" href="https://www.aftenbladet.no/lokalt" target="_blank" rel="noopener">Stavanger Aftenblad</a><a class="go" href="https://www.rastavanger.no/" target="_blank" rel="noopener">RA Stavanger</a></div></section>
-</div>
+<main class="columns">
+<!-- Avisenes nyhetsstrømmer kan ikke leses fra andre nettsider, så her er bare lenker til dem. -->
+<section><h2>Lokalt</h2><p class="status" id="local-status">Henter …</p><div class="list" id="local"></div>
+<div class="papers"><a class="go" href="https://www.aftenbladet.no/lokalt" target="_blank" rel="noopener">Aftenbladet</a><a class="go" href="https://www.rastavanger.no/" target="_blank" rel="noopener">RA Stavanger</a></div></section>
+<section><h2>Større nyheter</h2><p class="status" id="top-status">Henter …</p><div class="list" id="top"></div>
+<div class="papers"><a class="go" href="https://www.vg.no/" target="_blank" rel="noopener">Åpne VG</a></div></section>
+<section><h2>Politilogg</h2><p class="status" id="police-status">Henter …</p><div class="list" id="police"></div></section>
 </main>
 <footer>Politiloggen: Politiet, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Overskrifter: NRK.</footer>
 <script>
 const MINUTE=60e3,HOUR=60*MINUTE,DAY=24*HOUR;
 /* Fylles av .github/workflows/politiloggen.yml */
 const POLICE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox/nyheter/politiloggen.json';
-const NRK_URL='https://www.nrk.no/rogaland.rss';
+const LOCAL_URL='https://www.nrk.no/rogaland.rss',TOP_URL='https://www.nrk.no/toppsaker.rss';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
@@ -88,11 +75,6 @@ function when(t){
 const tidy=s=>(s||'').replace(/\s+/g,' ').trim();
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const show=(id,items,empty)=>$(id).replaceChildren(...items.length?items:[el('p','empty',empty)]);
-/* Faste kolonner, så ingen sak bytter plass når en annen åpnes. */
-function halves(cards){
-  const half=Math.ceil(cards.length/2);
-  return [cards.slice(0,half),cards.slice(half)].filter(part=>part.length).map(part=>{const c=el('div','list','');c.append(...part);return c});
-}
 
 /* En sak som kan trykkes på for mer. Åpne saker forblir åpne når listen hentes på nytt. */
 const open=new Set();
@@ -106,15 +88,6 @@ function card(id,title,rows,body,link,label){
   return d;
 }
 
-/* ---- Faner ---- */
-const TABS=['now','local'];
-function tab(name){
-  for(const t of TABS){$(t).hidden=t!==name;$('tab-'+t).setAttribute('aria-selected',t===name)}
-  history.replaceState(null,'',name===TABS[0]?location.pathname:'#'+name);
-}
-for(const t of TABS)$('tab-'+t).onclick=()=>tab(t);
-tab(TABS.includes(location.hash.slice(1))?location.hash.slice(1):TABS[0]);
-
 /* ---- Politiloggen ---- */
 async function loadPolice(){
   const r=await fetch(POLICE_URL,{cache:'no-cache'});
@@ -123,32 +96,33 @@ async function loadPolice(){
   /* Listen gjelder ett døgn. Er den eldre enn det, er den ikke nyheter lenger. */
   if(age>DAY)throw 0;
   const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn)).slice(0,5);
-  show('police',halves(fresh.map(t=>{
+  show('police',fresh.map(t=>{
     const area=tidy(t.area).replace(/\.$/,''),[first,...later]=t.messages;
     const count=later.length?'. '+later.length+(later.length===1?' oppdatering':' oppdateringer'):'';
     return card(t.id,t.category+(area?', '+area:''),
       [el('small','',capital(when(Date.parse(first.createdOn)))+(t.isActive?'. Pågår':'')+count),el('span','text',tidy(first.text))],
       later.map(m=>clock(m.createdOn)+': '+tidy(m.text)),
       'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(t.id)+'/0','Åpne hos politiet');
-  })),'Ingen meldinger det siste døgnet.');
+  }),'Ingen meldinger det siste døgnet.');
   $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Stavanger, siste døgn. Hentet ')+when(Date.parse(updated));
 }
 
 /* ---- NRK ---- */
-async function loadNrk(){
-  const r=await fetch(NRK_URL);
+async function loadNrk(id,url,newestFirst){
+  const r=await fetch(url);
   if(!r.ok)throw 0;
-  const items=[...new DOMParser().parseFromString(await r.text(),'text/xml').querySelectorAll('item')];
   const get=(i,tag)=>i.querySelector(tag)?.textContent||'';
-  const cards=items.map(i=>({title:get(i,'title'),link:get(i,'link'),text:tidy(get(i,'description')),time:Date.parse(get(i,'pubDate'))}))
-    .filter(n=>n.link.startsWith('https://www.nrk.no/')).sort((a,b)=>b.time-a.time).slice(0,12)
-    .map(n=>card(n.link,n.title,[el('small','',capital(when(n.time)))],[n.text],n.link,'Les hele saken hos NRK'));
-  show('nrk',halves(cards),'Ingen saker nå.');
-  $('nrk-status').textContent='Hentet kl. '+clock(Date.now());
+  const items=[...new DOMParser().parseFromString(await r.text(),'text/xml').querySelectorAll('item')]
+    .map(i=>({title:get(i,'title'),link:get(i,'link'),text:tidy(get(i,'description')),time:Date.parse(get(i,'pubDate'))}))
+    .filter(n=>n.link.startsWith('https://www.nrk.no/'));
+  /* Toppsakene står i den rekkefølgen NRK har valgt. */
+  if(newestFirst)items.sort((a,b)=>b.time-a.time);
+  show(id,items.slice(0,6).map(n=>card(n.link,n.title,[el('small','',capital(when(n.time)))],[n.text],n.link,'Les hele saken hos NRK')),'Ingen saker nå.');
+  $(id+'-status').textContent=(newestFirst?'NRK Rogaland':'NRK')+'. Hentet kl. '+clock(Date.now());
 }
 
 /* Hver del kan feile for seg. Det som alt vises, blir stående med klokkeslettet det ble hentet. */
-const load=()=>{for(const [id,get] of [['police',loadPolice],['nrk',loadNrk]])
+const load=()=>{for(const [id,get] of [['police',loadPolice],['local',()=>loadNrk('local',LOCAL_URL,true)],['top',()=>loadNrk('top',TOP_URL,false)]])
   get().catch(()=>{if(!$(id).children.length)$(id+'-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'})};
 load();
 setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
