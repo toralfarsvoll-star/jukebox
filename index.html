@@ -44,9 +44,12 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #temps b{display:block;font-weight:600;font-size:36px;line-height:1.15}
 #temps small{font-size:14px;font-weight:400;color:#ae9ca7}
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
-#waste{align-self:center;margin:14px 16px 0;padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7;pointer-events:none}
-#waste:empty{display:none}
-#waste b{font-weight:600;color:#e2d4d0}
+#lines{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin:14px 16px 0;pointer-events:none}
+#lines:not(:has(>:not(:empty))){display:none}
+#waste,#usage,#power{padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7}
+#waste:empty,#usage:empty,#power:empty{display:none}
+#usage{font-variant-numeric:tabular-nums}
+#waste b,#usage b,#power b{font-weight:600;color:#e2d4d0}
 #waste.soon{background:#d3b076;color:#1a151e;font-size:24px}
 #waste.soon b{color:inherit}
 #waste small{display:block;font-size:14px}
@@ -58,10 +61,10 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 /* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
-#forecast:not(:empty)+#pages{gap:20px clamp(28px,6vw,130px);padding:22px 16px 14px}
+#forecast:not(:empty)+#pages{gap:20px clamp(24px,3.6vw,110px);padding:22px 16px 14px}
 #forecast:not(:empty)+#pages .page{gap:12px;font-size:clamp(18px,3.4vmin,26px)}
 #forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
-/* I høydeformat: høyst tre knapper i bredden. */
+/* I høydeformat: høyst fire knapper i bredden. */
 @media(orientation:portrait){#forecast:not(:empty)+#pages{padding-inline:max(16px,calc(50% - 320px))}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -70,12 +73,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <body>
 <div id="home">
 <div id="temps"></div>
-<div id="waste" role="status"></div>
+<div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <main id="pages"></main>
 </div>
 <button id="remote" aria-label="Åpne RustDesk (hold inne)"><svg viewBox="0 0 48 48"><rect x="13" y="14" width="22" height="15" rx="2.5"/><path d="M24 29v5M18.5 34h11M21 24.5l6-6M22.5 18.5H27V23"/></svg><svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" pathLength="100"/></svg></button>
 <div id="hint" role="status"></div>
+<script src="tibber.js"></script>
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
 const PAGES=[
@@ -83,6 +87,7 @@ const PAGES=[
   {name:'Radio',href:'radio.html',image:'hjem-radio.svg'},
   {name:'Musikk',href:'spotify.html',image:'hjem-musikk.svg'},
   {name:'Nyheter',href:'nyheter.html',image:'hjem-nyheter.svg'},
+  {name:'Strøm',href:'strom.html',image:'hjem-strom.svg'},
   {name:'Trafikk',href:'trafikk.html',image:'hjem-trafikk.svg'},
   {name:'Torrents',href:'torrents.html',image:'hjem-torrents.svg'}
 ];
@@ -215,7 +220,21 @@ function showWaste(){
   box.replaceChildren('Tømmes ',el('b',when),': '+what);
   if(left(all[all.length-1])<14)box.append(el('small','Tømmekalenderen må snart fornyes'));
 }
-const showTemps=()=>{showInside();showWaste();showForecast()};
+/* Strømprisen nå og når den er lavest. Nettbrettet kobles til Tibber på strømsiden. Uten det vises ingenting. */
+function showPower(){
+  const now=tibber.current(),best=tibber.cheapest();
+  if(!now)return $('power').replaceChildren();
+  $('power').replaceChildren('Strøm nå ',el('b',tibber.ore(now.price)),best?', billigst '+tibber.when(best):'');
+}
+/* Forbruket akkurat nå, fra Pulse. Tallet byttes høyst hvert tiende sekund, så siden er rolig. Mangler målingen, vises ingenting. */
+let usageShown=0;
+const usage=tibber.live(d=>{
+  if(!d){usageShown=0;return $('usage').replaceChildren()}
+  if(Date.now()-usageShown<10e3)return;
+  usageShown=Date.now();
+  $('usage').replaceChildren('Bruker nå ',el('b',tibber.power(d.power)),', '+Math.round(d.accumulatedConsumption)+' kWh i dag');
+});
+const showTemps=()=>{showInside();showWaste();showPower();showForecast()};
 async function loadInside(){
   const key=store.get('temp_key');
   if(!key)return;
@@ -243,12 +262,13 @@ async function loadOutside(){
   store.set('weather',JSON.stringify(outside));
 }
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
-const loadTemps=()=>{for(const load of [loadInside,loadOutside])load().catch(()=>{}).then(showTemps)};
+const loadTemps=()=>{for(const load of [loadInside,loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
 takeLink();takeWaste();showTemps();loadTemps();
+if(!document.hidden)usage.start();
 addEventListener('resize',showTemps);
 addEventListener('hashchange',()=>{takeLink();takeWaste();loadTemps()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTemps()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadTemps();usage.start()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 </script>
 </body>
