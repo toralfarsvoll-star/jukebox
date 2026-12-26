@@ -65,11 +65,6 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 #msg:not(:empty)~#gear,#msg:not(:empty)~.adult{color:#fff}
 #volume{display:none;position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:6;width:min(480px,calc(100% - 24px));padding:16px;border-radius:28px;border:3px solid #fff;background:#14226cf2;box-shadow:0 10px 34px #0b1f5c;align-items:center;gap:14px;flex-wrap:wrap}
 .volume #volume{display:flex}
-#volLock{display:none;width:100%;text-align:center}
-.locked #volLock{display:block}
-.locked>:not(#volLock){display:none}
-#volSum{font-weight:800;font-size:26px}
-#volKeys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
 .volume #grid{margin-bottom:270px}
 #volCover{width:56px;height:56px;border-radius:12px;background:#4557c9 center/cover}
 #volText{flex:1;min-width:0}
@@ -115,7 +110,6 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 <button class="adult" data-href="./" aria-label="Til startsiden (hold inne)"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9"/></svg></button>
 <button class="adult" id="volOpen" data-hold="3000" style="left:auto;right:60px;--hold:3s" aria-label="Volum for sangen (hold inne)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9"/></svg></button>
 <div id="volume" role="group" aria-label="Volum for sangen">
-<div id="volLock"><div id="volSum"></div><div id="volKeys"></div></div>
 <div id="volCover"></div><div id="volText"><div id="volName"></div><div id="volHint"></div></div><button id="volDone">Ferdig</button>
 <div id="volRow"><button id="volDown" aria-label="Lavere">&minus;</button><div id="volBar"></div><button id="volUp" aria-label="Høyere">+</button></div>
 </div>
@@ -209,24 +203,7 @@ function volShow(){
   $('volBar').replaceChildren(...Array.from({length:HIGHEST-LOWEST+1},(_,i)=>{const e=document.createElement('i');e.className=(t&&LOWEST+i<=n?'on':'')+(LOWEST+i===0?' normal':'');return e}));
   $('volDown').disabled=!t||n<=LOWEST;$('volUp').disabled=!t||n>=HIGHEST;
 }
-/* Regnestykket hindrer at et lite barn kommer inn. Svaret har alltid to sifre, og feil svar lukker panelet. */
-let sum=0,typed='';
-function volOpen(){
-  if(document.body.classList.contains('volume'))return;
-  const a=6+Math.floor(Math.random()*4),b=5+Math.floor(Math.random()*5);
-  sum=a+b;typed='';$('volSum').dataset.q=a+' + '+b+' = ';$('volSum').textContent=$('volSum').dataset.q+'?';
-  $('volume').classList.add('locked');document.body.classList.add('volume');volShow();
-  clearTimeout(volTimer);volTimer=setTimeout(volClose,15000);
-}
-for(const d of '1234567890'){
-  const k=document.createElement('button');k.textContent=d;$('volKeys').appendChild(k);
-  k.onclick=()=>{
-    typed+=d;$('volSum').textContent=$('volSum').dataset.q+typed;
-    if(typed.length<2)return;
-    if(Number(typed)!==sum)return volClose();
-    $('volume').classList.remove('locked');volKeep();
-  };
-}
+function volOpen(){document.body.classList.add('volume');volShow();volKeep()}
 function volStep(d){
   if(!chosen)return;
   const n=Math.max(LOWEST,Math.min(HIGHEST,levelOf(chosen)+d));
