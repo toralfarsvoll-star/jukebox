@@ -7,7 +7,7 @@
 if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+location.search);
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0d1550">
+<meta name="theme-color" content="#23282a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,38 +16,36 @@ if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+loc
 <title>Jossi</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html{height:100%;background:#0b1f5c}
-body{min-height:100%;display:flex;color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-ui,sans-serif;touch-action:manipulation;
-background:url(landskap.svg) bottom/max(100%,900px) auto no-repeat fixed,radial-gradient(70% 34% at 25% 14%,#2dffc4b0,#2dffc400) fixed,radial-gradient(60% 30% at 80% 22%,#ff5fd290,#ff5fd200) fixed,linear-gradient(#0d1550,#2b2f93 30%,#5b4fc0 52%,#d583cf 74%,#ffc4d6) fixed}
+/* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
+html{height:100%;background:#23282a}
+body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif;touch-action:manipulation}
 #pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px 64px;padding:72px 24px}
-.page{display:flex;flex-direction:column;align-items:center;gap:24px;color:#fff;text-decoration:none;font-weight:900;font-size:clamp(26px,6vmin,48px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #1c2a7a,0 0 22px #7fe9ff}
-.page img{display:block;border-radius:50%;box-shadow:0 0 0 10px #fff,0 0 0 18px #7fe9ff,0 0 60px #7fe9ff,0 18px 44px #0b1f5caa;transition:transform .15s;pointer-events:none}
-.page:active img{transform:scale(.95)}
-.page img{width:min(36vmin,280px);height:min(36vmin,280px)}
-#hint{position:fixed;top:64px;right:12px;font:600 14px system-ui,sans-serif;padding:8px 12px;border-radius:12px;background:#14226ce0;opacity:0;transition:opacity .3s;pointer-events:none}
+.page{display:flex;flex-direction:column;align-items:center;gap:20px;color:inherit;text-decoration:none;font-weight:500;font-size:clamp(24px,5vmin,40px);line-height:1.1;text-align:center}
+.page img{display:block;width:min(36vmin,280px);height:min(36vmin,280px);border-radius:50%;background:#343b3d;transition:transform .15s,background .15s;pointer-events:none}
+.page:active img{transform:scale(.95);background:#434b4d}
+.page:focus-visible{outline:2px solid #eceae4;outline-offset:8px;border-radius:12px}
+#hint{position:fixed;top:64px;right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#434b4d;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
 #home{flex:1;display:flex;flex-direction:column}
 #temps{padding:16px 16px 0;pointer-events:none}
 #temps:empty,#forecast:empty{display:none}
-#temps h2,#forecast h2{font:700 15px/1.3 system-ui,sans-serif;text-align:center;margin-bottom:8px}
+#temps h2{font-size:15px;font-weight:500;line-height:1.3;text-align:center;margin-bottom:8px;color:#aeb5b3}
 #temps div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-#temps p{min-width:132px;max-width:200px;padding:8px 18px 10px;border-radius:24px;background:#14226cb0;box-shadow:0 0 0 2px #7fe9ff80;text-align:center}
-#temps span,#temps small{display:block;font:600 16px/1.3 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#temps b{display:block;font-weight:900;font-size:36px;line-height:1.15}
-#temps small{font-size:14px;opacity:.85}
-#forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:24px;background:#0b1f5ce0;pointer-events:none}
-#forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;margin:0;text-align:left}
-#forecast h2{font-size:18px}
-#forecast h2 small{font-size:11px;font-weight:400;opacity:.75}
+#temps p{min-width:132px;max-width:200px;padding:8px 18px 10px;border-radius:16px;background:#2c3234;text-align:center}
+#temps span,#temps small{display:block;font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#temps b{display:block;font-weight:600;font-size:36px;line-height:1.15}
+#temps small{font-size:14px;font-weight:400;color:#aeb5b3}
+#forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:16px;background:#2c3234;pointer-events:none}
+#forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;font-size:18px;font-weight:500;line-height:1.3}
+#forecast h2 small{font-size:11px;font-weight:400;color:#aeb5b3}
 #forecast svg{display:block;width:100%;overflow:visible}
-#forecast text{font:700 15px system-ui,sans-serif;fill:#fff;text-anchor:middle}
-#forecast .soft{font-size:13px;font-weight:500;fill:#c3d3ff}
+#forecast text{font-size:15px;font-weight:600;fill:#eceae4;text-anchor:middle;paint-order:stroke;stroke:#2c3234;stroke-width:3px;stroke-linejoin:round}
+#forecast .soft{font-size:13px;font-weight:400;fill:#aeb5b3}
 #forecast .row{text-anchor:start}
-#forecast text{paint-order:stroke;stroke:#0b1f5c;stroke-width:3px;stroke-linejoin:round}
 /* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
 #forecast:not(:empty)+#pages{gap:20px clamp(28px,9vw,130px);padding:22px 16px 14px}
-#forecast:not(:empty)+#pages .page{gap:16px;font-size:clamp(20px,4vmin,30px);color:#14226c;text-shadow:0 0 3px #fff,0 0 8px #fff,0 0 16px #fff}
-#forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px);box-shadow:0 0 0 5px #fff,0 0 0 10px #7fe9ff,0 0 34px #7fe9ff}
+#forecast:not(:empty)+#pages .page{gap:12px;font-size:clamp(18px,3.4vmin,26px)}
+#forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
 </style>
 </head>
 <body>
@@ -60,9 +58,9 @@ background:url(landskap.svg) bottom/max(100%,900px) auto no-repeat fixed,radial-
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
 const PAGES=[
-  {name:'Jukebox',href:'jukebox.html',image:'plate.svg'},
-  {name:'Radio',href:'radio.html',image:'radio.svg'},
-  {name:'Musikk',href:'spotify.html',image:'musikk.svg'}
+  {name:'Jukebox',href:'jukebox.html',image:'hjem-jukebox.svg'},
+  {name:'Radio',href:'radio.html',image:'hjem-radio.svg'},
+  {name:'Musikk',href:'spotify.html',image:'hjem-musikk.svg'}
 ];
 const $=id=>document.getElementById(id);
 
@@ -121,13 +119,13 @@ function showForecast(){
   const temps=hours.map(h=>h.temp),low=Math.min(...temps),high=Math.max(...temps);
   /* Minst seks grader i høyden, så små endringer ikke ser dramatiske ut. */
   const span=Math.max(6,high-low),base=(low+high-span)/2,y=t=>74-46*(t-base)/span;
-  if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#fff" stroke-opacity=".35"/>'+text(left-34,y(0)+4,'0°','soft');
-  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#ffc83d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#eceae4" stroke-opacity=".35"/>'+text(left-34,y(0)+4,'0°','soft');
+  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#d9b679" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
 
   /* Søylene er millimeter per time. Tallet er summen for timene fram til neste klokkeslett. */
   const rain=hours.slice(0,last).map(h=>h.rain),most=Math.max(2,...rain),slot=(right-left)/last;
-  marks+='<path d="M'+left+' 118H'+right+'" stroke="#fff" stroke-opacity=".25"/>';
-  rain.forEach((mm,i)=>{if(mm>0){const h=Math.max(2,18*mm/most);marks+='<rect x="'+(x(i)+1)+'" y="'+(118-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#5b9bff"/>'}});
+  marks+='<path d="M'+left+' 118H'+right+'" stroke="#eceae4" stroke-opacity=".25"/>';
+  rain.forEach((mm,i)=>{if(mm>0){const h=Math.max(2,18*mm/most);marks+='<rect x="'+(x(i)+1)+'" y="'+(118-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#7fa3b8"/>'}});
   if(!rain.some(mm=>mm>0))marks+=text((left+right)/2,113,'Ingen nedbør i vente','soft');
   for(let i=0;i<last;i+=step){
     const part=rain.slice(i,i+step),sum=part.reduce((a,b)=>a+b,0);
@@ -136,9 +134,9 @@ function showForecast(){
 
   hours.forEach((h,i)=>{
     if(i%step)return;
-    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#ffc83d" stroke="#0b1f5c" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
+    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#d9b679" stroke="#2c3234" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
     /* Pilen viser hvilken vei det blåser. MET oppgir hvor vinden kommer fra. */
-    marks+=text(x(i)-9,143,Math.round(h.wind))+'<path d="M0 7V-6M-4-2 0-7 4-2" transform="translate('+(x(i)+12)+' 138) rotate('+(h.from+180)+')" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+    marks+=text(x(i)-9,143,Math.round(h.wind))+'<path d="M0 7V-6M-4-2 0-7 4-2" transform="translate('+(x(i)+12)+' 138) rotate('+(h.from+180)+')" fill="none" stroke="#eceae4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     marks+=text(x(i),166,i?clock(h.time):'Nå','soft');
   });
   svg.innerHTML=marks;
