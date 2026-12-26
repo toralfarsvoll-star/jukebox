@@ -22,9 +22,10 @@ jobs:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          # 206 er Sør-Vest politidistrikt.
           # Svarer ikke politiet, beholdes forrige fil. Siden viser selv hvor gammel den er.
           if ! curl -fsS --retry 3 --max-time 30 -A 'PolitiloggenIntegration Nyhetsside' -o svar.json \
-            'https://api.politiloggen.politiet.no/messagethreads?Municipalities=Stavanger&TimeSpanType=LastDay&Take=20'; then
+            'https://api.politiloggen.politiet.no/messagethreads?DistrictIds=206&TimeSpanType=LastDay&Take=50'; then
             echo '::warning::Fikk ikke svar fra politiloggen'
             exit 0
           fi
@@ -33,7 +34,7 @@ jobs:
             updated: (now | todate),
             source: "Politiloggen, Politiet. Norsk lisens for offentlige data (NLOD) 2.0: https://data.norge.no/nlod/no/2.0",
             threads: [.messageThreads[] | {
-              id, category, area, isActive, lastMessageOn,
+              id, category, municipality, area, isActive, lastMessageOn,
               messages: [.messages | sort_by(.createdOn)[] | select(.type == "Published" or .type == "Edited") | {text, createdOn}]
             } | select(.messages | length > 0)]
           }' svar.json > ut/politiloggen.json
