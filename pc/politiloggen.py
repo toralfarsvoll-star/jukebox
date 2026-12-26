@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Henter politiloggen for Nord-Jæren hvert minutt og legger den på GitHub.
+"""Henter politiloggen for Nord-Jæren hvert 5. minutt og legger den på GitHub.
 
   installer    prøver én gang og setter opp en tjeneste som starter med PC-en
   status       viser om tjenesten går, og de siste meldingene fra den
@@ -36,9 +36,10 @@ SOURCE = (
     "Politiloggen, Politiet. Norsk lisens for offentlige data (NLOD) 2.0: "
     "https://data.norge.no/nlod/no/2.0"
 )
-READ_EVERY = 60
+READ_EVERY = 300
 # Uten nye saker sendes filen likevel så ofte, så siden kan vise at den er fersk.
 SEND_EVERY = 600
+FIRST_RETRY = 60
 MAX_WAIT = 900
 
 
@@ -96,17 +97,17 @@ def send(threads):
 
 
 def run():
-    sent, sent_at, wait = None, 0, READ_EVERY
+    sent, sent_at, retry = None, 0, FIRST_RETRY
     while True:
         try:
             threads = fetch()
             if threads != sent or time.monotonic() - sent_at >= SEND_EVERY:
                 send(threads)
                 sent, sent_at = threads, time.monotonic()
-            wait = READ_EVERY
+            wait, retry = READ_EVERY, FIRST_RETRY
         except Exception as error:
             # Vent lenger for hver feil, så vi ikke maser på politiet eller GitHub.
-            wait = min(wait * 2, MAX_WAIT)
+            wait, retry = retry, min(retry * 2, MAX_WAIT)
             print(f"Feil, prøver igjen om {wait // 60} min: {error}", flush=True)
         time.sleep(wait)
 
@@ -141,7 +142,7 @@ def install():
     # Gjør at tjenesten starter selv om ingen har logget inn på PC-en.
     if subprocess.run(["loginctl", "enable-linger"]).returncode:
         print("Merk: tjenesten starter først når du logger inn på PC-en.")
-    print(f"DET VIRKER! {len(threads)} saker er sendt, og politiloggen hentes nå hvert minutt.")
+    print(f"DET VIRKER! {len(threads)} saker er sendt, og politiloggen hentes nå hvert 5. minutt.")
     return 0
 
 
