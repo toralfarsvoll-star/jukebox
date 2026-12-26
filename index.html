@@ -46,6 +46,8 @@ body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif
 #forecast:not(:empty)+#pages{gap:20px clamp(28px,9vw,130px);padding:22px 16px 14px}
 #forecast:not(:empty)+#pages .page{gap:12px;font-size:clamp(18px,3.4vmin,26px)}
 #forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
+/* I høydeformat: tre og to knapper, i stedet for fire og én. */
+@media(orientation:portrait){#forecast:not(:empty)+#pages{padding-inline:max(16px,calc(50% - 320px))}}
 </style>
 </head>
 <body>
@@ -61,7 +63,8 @@ const PAGES=[
   {name:'Jukebox',href:'jukebox.html',image:'hjem-jukebox.svg'},
   {name:'Radio',href:'radio.html',image:'hjem-radio.svg'},
   {name:'Musikk',href:'spotify.html',image:'hjem-musikk.svg'},
-  {name:'Nyheter',href:'nyheter.html',image:'hjem-nyheter.svg'}
+  {name:'Nyheter',href:'nyheter.html',image:'hjem-nyheter.svg'},
+  {name:'Torrents',href:'torrents.html',image:'hjem-torrents.svg'}
 ];
 const $=id=>document.getElementById(id);
 
