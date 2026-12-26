@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="robots" content="noindex">
+<title>Trafikk</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
+header,main,footer{max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{margin:28px 0 12px;font-size:18px;font-weight:600}
+[hidden]{display:none!important}
+#status{color:#ae9ca7;font-size:14px;margin-bottom:10px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.road,.camera{border-radius:14px;background:#26202bd9}
+.road{padding:4px 4px 14px 16px}
+.name{display:flex;align-items:center;justify-content:space-between}
+.name b{font-weight:600;overflow-wrap:anywhere}
+.star{flex:none;width:48px;height:48px;padding:12px;border:0;border-radius:50%;background:none;cursor:pointer}
+.star svg{display:block;width:24px;height:24px;fill:none;stroke:#ae9ca7;stroke-width:1.8;stroke-linejoin:round}
+.star[aria-pressed=true] svg{fill:#e2d4d0;stroke:#e2d4d0}
+.way{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px;margin-right:12px;padding:8px 0}
+.way+.way{border-top:1px solid #4a3c50}
+.way small{font-size:14px;color:#ae9ca7}
+.way strong{grid-column:2;grid-row:1/3;padding:6px 14px;border-radius:18px;background:#352b3a;font-weight:600;white-space:nowrap}
+.way.some strong{background:#d3b076;color:#1a151e}
+.way.much strong{background:#e5a99b;color:#1a151e}
+#cameras{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.empty{color:#ae9ca7}
+summary{margin-top:16px;padding:12px 0;font-size:18px;font-weight:600;color:#ae9ca7;cursor:pointer}
+.camera{display:block;overflow:hidden;color:inherit;text-decoration:none}
+.camera img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;background:#352b3a}
+.camera span{display:block;padding:10px 16px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:24px;background:#4a3c50;color:#e2d4d0;font-weight:500;text-decoration:none}
+footer{margin-top:28px;font-size:13px;color:#ae9ca7}
+footer a{color:inherit}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Trafikk</h1>
+</header>
+<main>
+<p id="status" role="status">Henter …</p>
+<div class="list" id="mine"></div>
+<details id="more" hidden><summary>Andre strekninger</summary><div class="list" id="others"></div></details>
+<h2>Kamera langs E39</h2>
+<div class="list" id="cameras"></div>
+<div class="links"><a class="go" href="nyheter.html">Stengte veier</a><a class="go" href="https://trafikkork.no/by/stavanger" target="_blank" rel="noopener">trafikkork.no</a></div>
+</main>
+<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket.</footer>
+<script>
+const MINUTE=60e3;
+/* Målte strekninger på Nord-Jæren. Området er vest, sør, øst, nord. Tjenesten er åpen for nettlesere, uten nøkkel.
+   Statens vegvesen har varslet at reisetidsmålingene fases ut fra november 2026 og gjennom 2027. */
+const TIMES_URL='https://ogckart-sn1.atlas.vegvesen.no/datex_3_1/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=datex_3_1%3ATravelTimeSimple_v2&outputFormat=application%2Fjson&bbox=5.3,58.7,6.2,59.2&propertyName=LOCATION_DESCRIPTION,VALID_AT_TIME,ACTUAL_TIME,EXPECTED_TIME,TRAFFIC_STATUS_VALUE,MISSING_DATA';
+const CAMERAS=[['1129038_1','Kiellandsmyra, mot Sandnes'],['3001023_1','Schancheholen, mot Sandnes'],['1129023_2','Forusbeen, mot Sandnes'],['1129024_1','Forus, mot Stavanger']];
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
+const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+
+/* Strekningene med stjerne vises øverst. Valget lagres bare i nettleseren. Skriv aldri inn hjem eller jobb her, siden denne filen er offentlig. */
+let stars=null;
+try{const saved=JSON.parse(localStorage.getItem('traffic_stars'));if(Array.isArray(saved))stars=saved}catch(e){}
+const starred=r=>stars?stars.includes(r.name):r.ends.includes('Forus');
+function toggle(road){
+  stars=roads.filter(r=>r===road?!starred(r):starred(r)).map(r=>r.name);
+  try{localStorage.setItem('traffic_stars',JSON.stringify(stars))}catch(e){}
+  show();
+}
+
+let roads=[];
+/* «A - B» og «B - A» er samme vei i hver sin retning. */
+function group(features){
+  const found=new Map();
+  for(const {properties:p} of features){
+    const ends=(p.LOCATION_DESCRIPTION||'').split(' - ');
+    if(ends.length!==2)continue;
+    const name=[...ends].sort((a,b)=>a.localeCompare(b,'nb')).join(' – ');
+    if(!found.has(name))found.set(name,{name,ends,ways:[]});
+    found.get(name).ways.push({to:ends[1],now:p.ACTUAL_TIME,usual:p.EXPECTED_TIME,state:p.TRAFFIC_STATUS_VALUE,
+      known:p.MISSING_DATA!=='1'&&p.ACTUAL_TIME>0&&Date.now()-Date.parse(p.VALID_AT_TIME)<30*MINUTE});
+  }
+  const list=[...found.values()].sort((a,b)=>a.name.localeCompare(b.name,'nb'));
+  for(const r of list)r.ways.sort((a,b)=>a.to.localeCompare(b.to,'nb'));
+  return list;
+}
+function verdict(w){
+  if(w.state==='impossible')return ['much','Stengt'];
+  if(!w.known)return ['','Ingen måling'];
+  const late=Math.round((w.now-w.usual)/60);
+  if(late>=5||late>=2&&w.now>=1.5*w.usual)return ['much','Kø, +'+late+' min'];
+  if(late>=2)return ['some','Litt kø, +'+late+' min'];
+  /* Vegvesenet kan melde om treg trafikk før det blir minutter av det. */
+  if(!['freeFlow','unknown',null,undefined].includes(w.state))return ['some','Litt treg'];
+  return ['','Ingen kø'];
+}
+const minutes=s=>Math.max(1,Math.round(s/60))+' min';
+function card(road){
+  const box=el('div','road',''),head=el('div','name',''),star=el('button','star','');
+  star.type='button';star.setAttribute('aria-pressed',starred(road));star.setAttribute('aria-label','Vis '+road.name+' øverst');
+  star.innerHTML='<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.7l6.2-.9z"/></svg>';
+  star.onclick=()=>toggle(road);
+  head.append(el('b','',road.name),star);
+  box.append(head,...road.ways.map(w=>{
+    const [level,text]=verdict(w),row=el('div','way '+level,'');
+    row.append(el('span','','Mot '+w.to),el('strong','',text),el('small','',w.known&&w.state!=='impossible'?minutes(w.now)+' nå, vanligvis '+minutes(w.usual):''));
+    return row;
+  }));
+  return box;
+}
+function show(){
+  const mine=roads.filter(starred),others=roads.filter(r=>!starred(r));
+  $('mine').replaceChildren(...mine.length?mine.map(card):[el('p','empty','Trykk på stjernen ved strekningene du vil se her.')]);
+  $('others').replaceChildren(...others.map(card));
+  $('more').hidden=!others.length;
+  if(!mine.length)$('more').open=true;
+}
+async function loadTimes(){
+  const r=await fetch(TIMES_URL);
+  if(!r.ok)throw 0;
+  const {features}=await r.json();
+  if(!features.length)throw 0;
+  roads=group(features);
+  const measured=Math.max(...features.map(f=>Date.parse(f.properties.VALID_AT_TIME)||0));
+  show();
+  $('status').textContent=Date.now()-measured<30*MINUTE?'Målt kl. '+clock(measured):'Statens vegvesen har ikke sendt nye målinger siden '+new Date(measured).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+clock(measured);
+}
+
+for(const [id,name] of CAMERAS){
+  const a=el('a','camera',''),img=document.createElement('img');
+  a.href='https://kamera.atlas.vegvesen.no/api/images/'+id;a.target='_blank';a.rel='noopener';
+  img.alt='';img.dataset.id=id;
+  const text=el('span','',name);
+  img.onload=()=>{img.style.visibility="";text.textContent=name};
+  img.onerror=()=>{img.style.visibility="hidden";text.textContent=name+': får ikke hentet bildet nå'};
+  a.append(img,text);$('cameras').append(a);
+}
+const loadCameras=()=>{for(const img of document.querySelectorAll('.camera img'))img.src='https://kamera.atlas.vegvesen.no/api/images/'+img.dataset.id+'?t='+Math.floor(Date.now()/MINUTE)};
+
+/* Feiler hentingen, fjernes gamle tall. En utdatert «Ingen kø» er verre enn ingen. */
+const load=()=>{
+  loadCameras();
+  loadTimes().catch(()=>{roads=[];$('mine').replaceChildren();$('others').replaceChildren();$('more').hidden=true;$('status').textContent='Får ikke hentet reisetidene nå. Prøver igjen om litt.'});
+};
+load();
+setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+</script>
+</body>
+</html>

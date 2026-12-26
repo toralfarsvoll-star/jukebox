@@ -58,10 +58,10 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 /* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
-#forecast:not(:empty)+#pages{gap:20px clamp(28px,9vw,130px);padding:22px 16px 14px}
+#forecast:not(:empty)+#pages{gap:20px clamp(28px,6vw,130px);padding:22px 16px 14px}
 #forecast:not(:empty)+#pages .page{gap:12px;font-size:clamp(18px,3.4vmin,26px)}
 #forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
-/* I høydeformat: tre og to knapper, i stedet for fire og én. */
+/* I høydeformat: høyst tre knapper i bredden. */
 @media(orientation:portrait){#forecast:not(:empty)+#pages{padding-inline:max(16px,calc(50% - 320px))}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -83,6 +83,7 @@ const PAGES=[
   {name:'Radio',href:'radio.html',image:'hjem-radio.svg'},
   {name:'Musikk',href:'spotify.html',image:'hjem-musikk.svg'},
   {name:'Nyheter',href:'nyheter.html',image:'hjem-nyheter.svg'},
+  {name:'Trafikk',href:'trafikk.html',image:'hjem-trafikk.svg'},
   {name:'Torrents',href:'torrents.html',image:'hjem-torrents.svg'}
 ];
 const $=id=>document.getElementById(id);
