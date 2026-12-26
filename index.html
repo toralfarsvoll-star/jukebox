@@ -57,7 +57,8 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 @media(orientation:landscape) and (max-height:755px){#pages{padding-inline:16px}}
 @media(max-width:560px){#pages{column-gap:clamp(6px,2vw,16px)}.page{width:76px}}
 /* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
-#sources{align-self:center;padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
+#more{align-self:center;display:flex}
+#more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -68,7 +69,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <main id="pages"></main>
-<a id="sources" href="kilder.html">Kilder</a>
+<nav id="more"><a href="enheter.html">Andre enheter</a><a href="kilder.html">Kilder</a></nav>
 </div>
 <div id="hint" role="status"></div>
 <script src="tibber.js?v=2"></script>

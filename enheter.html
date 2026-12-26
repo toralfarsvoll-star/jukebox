@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<!-- Siden leser alle nøklene på enheten, så den får ikke kontakte noen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="robots" content="noindex">
+<title>Andre enheter</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.5 system-ui,sans-serif}
+header,main{max-width:720px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{font-size:19px;font-weight:600;margin-bottom:8px}
+[hidden]{display:none!important}
+section{margin-top:16px;padding:16px 20px;border-radius:16px;background:#26202bd9}
+p,li small{color:#ae9ca7}
+ul{list-style:none;margin:4px 0 8px}
+li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;padding:8px 0;border-top:1px solid #e2d4d01f}
+li:first-child{border:0}
+li small{font-size:15px}
+li.has small{color:#d3b076}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border:0;border-radius:24px;background:#4a3c50;color:#e2d4d0;font:500 17px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.quiet{background:#352b3a}
+/* Koden har mange ruter, så den må være stor for at kameraet skal lese den. */
+#qr{width:min(440px,100%);margin:0 auto 14px;border-radius:12px;background:#fff}
+#qr svg{display:block;width:100%;height:auto}
+#code p{margin-top:8px}
+form{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+input{flex:1 1 240px;min-width:0;height:48px;padding:0 16px;border:1px solid #6b5b70;border-radius:12px;background:#1a151e;color:#e2d4d0;font:inherit}
+#paste-error{color:#e5a99b}
+p:empty{display:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Andre enheter</h1>
+</header>
+<main>
+<section id="done" role="status" hidden><h2 id="done-title"></h2><p id="done-text"></p><div class="links"><a class="go" href="./">Til startsiden</a></div></section>
+<section id="send">
+<h2>Lagret på denne enheten</h2>
+<ul id="list"></ul>
+<p id="send-note"></p>
+<div class="links"><button class="go" type="button" id="show">Vis QR-kode</button><button class="go quiet" type="button" id="copy">Kopier lenken</button></div>
+</section>
+<section id="code" hidden>
+<div id="qr" role="img" aria-label="QR-kode med oppsettet"></div>
+<h2>Skann med kameraet på den andre enheten</h2>
+<p id="code-note"></p>
+<p>Ikke vis koden til andre. Den inneholder adressene og nøklene dine, og forsvinner av seg selv etter tre minutter.</p>
+<div class="links"><button class="go quiet" type="button" id="close">Skjul koden</button></div>
+</section>
+<section>
+<h2>Hent fra en annen enhet</h2>
+<p>Åpne denne siden på enheten som har oppsettet, og skann koden der. Du kan også lime inn lenken her. Det trengs hvis startsiden er lagt til som app på iPhone, eller hvis kameraet åpner en annen nettleser enn den du bruker.</p>
+<form id="paste"><input id="link" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Lenke fra en annen enhet" placeholder="Lim inn lenken" required><button class="go">Hent</button></form>
+<p id="paste-error" role="alert"></p>
+</section>
+</main>
+<script src="qrcode.js"></script>
+<script>
+/* Flytter oppsettet mellom enheter med en lenke (#alt=…), også vist som QR-kode. Alt lages her i nettleseren, og det som står
+   etter #, sendes aldri til serveren. Skriv aldri inn nøkler eller adresser her, siden denne filen er offentlig.
+   Innloggingen til Spotify (jb_*) er ikke med: to enheter kan ikke dele den uten at den ene logges ut. */
+const $=id=>document.getElementById(id);
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const text=v=>typeof v==='string',texts=v=>Array.isArray(v)&&v.every(text);
+const SPOT=/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
+const save=(k,v)=>localStorage.setItem(k,v),drop=(...keys)=>keys.forEach(k=>localStorage.removeItem(k));
+/* Det som kan flyttes. get gir verdien i lenken, eller null når den mangler her. ok avviser verdier siden ikke forstår. */
+const PARTS=[
+  {id:'t',name:'Temperatur hjemme',get:()=>localStorage.getItem('temp_key'),ok:v=>text(v)&&/^[\w-]{43}$/.test(v),
+    set:v=>{save('temp_key',v);drop('temp_inside')}},
+  {id:'p',name:'Været der du bor',get:()=>localStorage.getItem('temp_place'),ok:v=>text(v)&&SPOT.test(v),set:v=>save('temp_place',v)},
+  {id:'r',name:'Reise til jobb',
+    get:()=>{const r=read('traffic_route');return r&&[r.key,...[r.from,r.to].flatMap(({text,name='',at=''})=>[text,name,at])]},
+    ok:v=>texts(v)&&v.length===7&&!!v[1]&&!!v[4]&&(!v[0]||SPOT.test(v[3])&&SPOT.test(v[6])),
+    set:([key,a,aName,aAt,b,bName,bAt])=>save('traffic_route',JSON.stringify({key,from:{text:a,name:aName,at:aAt},to:{text:b,name:bName,at:bAt}}))},
+  {id:'e',name:'Strøm fra Tibber',get:()=>{const a=read('tibber_account');return a&&[a.token,a.home,!!a.live]},
+    ok:v=>Array.isArray(v)&&v.length===3&&text(v[0])&&!!v[0]&&text(v[1])&&typeof v[2]==='boolean',
+    set:([token,home,live])=>{save('tibber_account',JSON.stringify({token,home,live}));drop('tibber_prices','tibber_tried')}},
+  /* Favoritter legges sammen, så ingen blir borte. */
+  ...[['f','Radiofavoritter','radio_favorites'],['s','Veier med stjerne','traffic_stars']].map(([id,name,key])=>({id,name,extra:true,
+    get:()=>{const v=read(key);return texts(v)&&v.length?v:null},ok:texts,set:v=>save(key,JSON.stringify([...new Set([...(read(key)||[]),...v])]))}))
+];
+const own=part=>{try{const v=part.get();return v!=null&&part.ok(v)?v:null}catch(e){return null}};
+const has=()=>PARTS.filter(p=>own(p)!=null);
+function linkWith(parts){
+  const raw=new TextEncoder().encode(JSON.stringify(Object.fromEntries(parts.map(p=>[p.id,own(p)]))));
+  return location.origin+location.pathname+'#alt='+btoa(String.fromCharCode(...raw)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+
+function show(){
+  const mine=has(),missing=PARTS.filter(p=>!p.extra&&!mine.includes(p));
+  $('list').replaceChildren(...PARTS.filter(p=>!p.extra||mine.includes(p)).map(p=>{
+    const li=document.createElement('li'),state=document.createElement('small');
+    li.className=mine.includes(p)?'has':'';state.textContent=mine.includes(p)?'Er med':'Mangler her';
+    li.append(p.name,state);return li;
+  }));
+  $('send-note').textContent=(missing.length?'Det som mangler, kan du hente fra en enhet som har det. ':'')+'Spotify er ikke med. Der må du logge inn på hver enhet.';
+  $('show').disabled=$('copy').disabled=!mine.length;
+  $('show').parentElement.hidden=!mine.length;
+}
+
+/* Lengre lenker gir så tett kode at kameraet får problemer. Da er favorittene bare med i lenken. */
+const LONGEST=1300;
+let timer;
+function closeCode(){clearTimeout(timer);$('code').hidden=true;$('qr').replaceChildren()}
+$('show').onclick=()=>{
+  let link=linkWith(has()),note='Åpne lenken som kommer opp. Da lagres alt der.';
+  if(link.length>LONGEST){link=linkWith(has().filter(p=>!p.extra));note+=' Favorittene fikk ikke plass i koden, men er med i lenken.'}
+  try{const qr=qrcode(0,'L');qr.addData(link);qr.make();$('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true})}
+  catch(e){return void($('send-note').textContent='Fikk ikke laget koden. Bruk «Kopier lenken».')}
+  $('code-note').textContent=note;$('code').hidden=false;$('code').scrollIntoView({block:'start'});
+  /* Koden skal ikke bli stående på en skjerm alle kan se. */
+  clearTimeout(timer);timer=setTimeout(closeCode,3*60e3);
+};
+$('close').onclick=closeCode;
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(linkWith(has()));$('send-note').textContent='Lenken er kopiert. Den inneholder adressene og nøklene dine, så send den bare til deg selv, og slett meldingen etterpå.'}
+  catch(e){$('send-note').textContent='Fikk ikke kopiert lenken. Bruk QR-koden.'}
+};
+
+/* Gir false når lenken ikke kan brukes. Det enheten har fra før, blir stående hvis lenken ikke har det med. */
+function receive(link){
+  const m=link.trim().match(/#alt=([\w-]+)$/);
+  let found;
+  try{
+    const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+    found=PARTS.filter(p=>Object.hasOwn(data,p.id)&&p.ok(data[p.id])).map(p=>({...p,value:data[p.id]}));
+  }catch(e){return false}
+  if(!found.length)return false;
+  const same=p=>JSON.stringify(own(p))===JSON.stringify(p.value);
+  const clash=found.filter(p=>!p.extra&&own(p)!=null&&!same(p));
+  const names=list=>list.map(p=>p.name).join(', ');
+  const replace=!clash.length||confirm('Dette er lagret her fra før, men er ulikt det i lenken:\n\n'+names(clash)+'\n\nBytte det ut med det fra lenken?');
+  const take=found.filter(p=>!same(p)&&(replace||!clash.includes(p)));
+  let failed=false;
+  try{for(const p of take)p.set(p.value)}catch(e){failed=true}
+  closeCode();
+  $('done-title').textContent=failed?'Fikk ikke lagret alt':take.length?'Hentet og lagret':'Ingenting nytt å lagre';
+  $('done-text').textContent=failed?'Nettleseren lar ikke siden lagre. Er dette et privat vindu, så åpne lenken i et vanlig.':take.length?names(take)+'.':'Denne enheten har alt fra før.';
+  if(!failed&&!replace)$('done-text').textContent+=' Beholdt som før: '+names(clash)+'.';
+  $('done').hidden=false;show();scrollTo(0,0);
+  return true;
+}
+function readAddress(){
+  if(!location.hash.startsWith('#alt='))return;
+  const link=location.hash;
+  history.replaceState(null,'',location.pathname);
+  if(receive(link))return;
+  $('done-title').textContent='Lenken virker ikke';$('done-text').textContent='Lag en ny på enheten som har oppsettet.';$('done').hidden=false;
+}
+$('paste').onsubmit=e=>{
+  e.preventDefault();
+  $('paste-error').textContent=receive($('link').value)?'':'Lenken virker ikke. Sjekk at hele ble kopiert.';
+  $('link').value='';
+};
+show();readAddress();
+addEventListener('hashchange',readAddress);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)show()});
+</script>
+</body>
+</html>
