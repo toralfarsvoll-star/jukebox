@@ -13,12 +13,13 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;padding:20px 20px 120px;color:#eef2ff;background:#141b3c;font-family:system-ui,sans-serif}
 main,header{max-width:1000px;margin:0 auto}
-header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:24px}
 header a{display:flex;align-items:center;justify-content:center;gap:10px;min-width:48px;color:#fff;font-weight:600;font-size:18px;text-decoration:none;height:48px;border-radius:24px;background:#26305f}
-header a:last-child{margin-left:auto;padding:0 20px 0 8px}
+header .to{padding:0 20px 0 8px}
+header .to svg{margin-left:6px}
 header img{width:34px;height:34px}
 svg{display:block;width:24px;height:24px;fill:#fff}
-h1{font-size:28px}
+h1{margin-right:auto;font-size:28px}
 h2{margin:32px 0 12px;font-size:18px;color:#b9c4f0}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .channel{display:flex;border:2px solid transparent;border-radius:14px;background:#26305f}
@@ -45,7 +46,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ff
 <header>
 <a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Radio</h1>
-<a href="jukebox.html"><img src="plate.svg" alt="">Jukebox</a>
+<a class="to" href="spotify.html"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Spotify</a>
+<a class="to" href="jukebox.html"><img src="plate.svg" alt="">Jukebox</a>
 </header>
 <main>
 <section id="favorites" hidden><h2>Favoritter</h2><div class="list" id="favorite"></div></section>

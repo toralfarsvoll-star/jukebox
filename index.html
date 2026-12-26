@@ -45,7 +45,8 @@ const CHILD=[
   {name:'Jukebox',href:'jukebox.html',image:'plate.svg'}
 ];
 const ADULT=[
-  {name:'Radio',href:'radio.html',icon:'M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z'}
+  {name:'Radio',href:'radio.html',icon:'M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z'},
+  {name:'Spotify',href:'spotify.html',icon:'M12 3v10.6A4 4 0 1 0 14 17V7h4V3z'}
 ];
 const HOLD_MS=1000,$=id=>document.getElementById(id);
 
@@ -63,7 +64,7 @@ for(const p of ADULT){
   const go=()=>location.href=p.href;
   const release=()=>{clearTimeout(timer);b.classList.remove('holding')};
   b.onpointerdown=()=>{b.classList.add('holding');timer=setTimeout(go,HOLD_MS)};
-  b.onpointerup=()=>{release();hint('Hold inne for '+p.name.toLowerCase())};
+  b.onpointerup=()=>{release();hint('Hold inne for '+p.name)};
   b.onpointerleave=b.onpointercancel=release;
   b.onclick=e=>{if(e.detail===0)go()};
   $('adults').append(b);
