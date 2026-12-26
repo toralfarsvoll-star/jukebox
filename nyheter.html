@@ -113,7 +113,7 @@ async function loadPolice(){
       later.map(m=>clock(m.createdOn)+': '+tidy(m.text)),
       'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(t.id)+'/0','Åpne hos politiet');
   }),'Ingen meldinger det siste døgnet.');
-  $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Sør-Vest, siste døgn. Hentet ')+when(Date.parse(updated));
+  $('police-status').textContent=(age>2*HOUR?'Ikke oppdatert siden ':'Nord-Jæren, siste døgn. Hentet ')+when(Date.parse(updated));
 }
 
 /* ---- NRK ---- */

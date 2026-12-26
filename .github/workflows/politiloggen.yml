@@ -22,10 +22,10 @@ jobs:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # 206 er Sør-Vest politidistrikt.
+          # Kommunene på Nord-Jæren.
           # Svarer ikke politiet, beholdes forrige fil. Siden viser selv hvor gammel den er.
           if ! curl -fsS --retry 3 --max-time 30 -A 'PolitiloggenIntegration Nyhetsside' -o svar.json \
-            'https://api.politiloggen.politiet.no/messagethreads?DistrictIds=206&TimeSpanType=LastDay&Take=50'; then
+            'https://api.politiloggen.politiet.no/messagethreads?Municipalities=Stavanger&Municipalities=Sandnes&Municipalities=Sola&Municipalities=Randaberg&TimeSpanType=LastDay&Take=50'; then
             echo '::warning::Fikk ikke svar fra politiloggen'
             exit 0
           fi
