@@ -61,6 +61,15 @@ h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 #route input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radius:14px;background:#26202b;color:#e2d4d0;font:400 18px system-ui,sans-serif}
 #route #route-error{color:#e5a99b;font-size:16px}
 #route p:empty{display:none}
+#map-box h2{margin-top:0}
+#map{height:min(500px,65vh);border-radius:14px;background:#26202b;font:inherit}
+#map .leaflet-tile-pane{opacity:.9}
+#map .leaflet-bar a{width:44px;height:44px;line-height:44px;background:#352b3a;color:#e2d4d0;border-color:#4a3c50}
+#map .leaflet-bar a.leaflet-disabled{color:#ae9ca7}
+#map .leaflet-control-attribution{background:#1a151ecc;color:#ae9ca7}
+#map .leaflet-control-attribution a{color:inherit}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 28px;font-size:14px;color:#ae9ca7}
+.key i{display:inline-block;width:22px;height:5px;margin-right:8px;border-radius:3px;vertical-align:middle}
 .camera{display:block;overflow:hidden;color:inherit;text-decoration:none}
 .camera img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;background:#352b3a}
 .camera span{display:block;padding:10px 16px}
@@ -94,6 +103,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </form>
 <div class="links" id="route-links"></div>
 </section>
+<section id="map-box" hidden>
+<h2>Trafikkart</h2>
+<p class="status" id="map-status" role="status">Henter …</p>
+<div id="map"></div>
+<p class="key"><span><i style="background:#2eab30"></i>Fri flyt</span><span><i style="background:#f2a33a"></i>Tregt</span><span><i style="background:#ff2323"></i>Kø</span><span><i style="background:#8f1d22"></i>Stengt</span><span id="map-help" hidden>Flytt og zoom med to fingre.</span></p>
+</section>
 <p id="status" role="status">Henter …</p>
 <div class="list" id="mine"></div>
 <details id="more" hidden><summary>Andre strekninger</summary><div class="list" id="others"></div></details>
@@ -104,7 +119,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div class="list" id="cameras"></div>
 <div class="links"><a class="go" href="https://trafikkork.no/by/stavanger" target="_blank" rel="noopener">trafikkork.no</a></div>
 </main>
-<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket. Hele ruten: © TomTom.</footer>
+<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket. Hele ruten og trafikkart: © TomTom.</footer>
 <script>
 const MINUTE=60e3,DAY=24*60*MINUTE;
 /* Målte strekninger på Nord-Jæren. Området er vest, sør, øst, nord. Tjenesten er åpen for nettlesere, uten nøkkel.
@@ -270,7 +285,7 @@ $('setup').onsubmit=async e=>{
   try{
     const next=key?{key,from:await find(from,key),to:await find(to,key)}:{key:'',from:{text:from},to:{text:to}};
     localStorage.setItem('traffic_route',JSON.stringify(next));
-    route=next;answer=null;$('setup').hidden=true;showRoute();loadRoute();
+    route=next;answer=null;$('setup').hidden=true;showRoute();loadRoute();tryMap();
   }catch(e){$('route-error').textContent=e instanceof TypeError?'Får ikke kontakt med TomTom nå.':e.message}
   $('save').disabled=false;
 };
@@ -329,6 +344,54 @@ async function loadRoads(){
   $('roads-status').textContent=PLACES.slice(0,-1).join(', ')+' og '+PLACES[PLACES.length-1]+'. Hentet kl. '+clock(Date.now());
 }
 
+/* ---- Trafikkart ---- */
+/* Kartbiter fra TomTom, med samme nøkkel som ruten. Uten nøkkel vises ikke kartet, og Leaflet lastes ikke. */
+const MAP_AREA=[[58.84,5.58],[59.01,5.80]];
+let map=null,flow=null,flowTime=0,mapKey='';
+const leaflet=()=>window.L?Promise.resolve():new Promise((ok,fail)=>{
+  const css=document.createElement('link'),js=document.createElement('script');
+  css.rel='stylesheet';css.href='leaflet.css';js.src='leaflet.js';js.onload=ok;js.onerror=()=>{js.remove();fail(Error('leaflet'))};
+  /* Vårt eget utseende står etter Leaflet sitt, og skal vinne. */
+  document.head.prepend(css);document.head.append(js);
+});
+async function loadMap(){
+  const key=route?.key||'';
+  $('map-box').hidden=!key;
+  if(key!==mapKey&&map){map.remove();map=null}
+  mapKey=key;
+  if(!key)return;
+  if(map){
+    if(Date.now()-flowTime>=ROUTE_EVERY)flow.redraw();
+    return;
+  }
+  await leaflet();
+  if(map||key!==mapKey)return;
+  /* På berøringsskjerm ruller én finger siden, så man ikke setter seg fast i kartet. */
+  const touch=matchMedia('(pointer:coarse)').matches;
+  $('map-help').hidden=!touch;
+  map=L.map('map',{dragging:!touch,scrollWheelZoom:false,minZoom:9,maxZoom:16,maxBounds:[[58.4,4.9],[59.5,6.6]]}).fitBounds(MAP_AREA);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  const tiles=path=>TOMTOM+path+'/{z}/{x}/{y}.png?tileSize=512&key='+encodeURIComponent(key);
+  L.tileLayer(tiles('map/1/tile/basic/night'),{attribution:'© TomTom'}).addTo(map);
+  /* Hentes utenom nettleserens mellomlager. Ellers kan gamle farger bli stående med nytt klokkeslett. */
+  const Flow=L.TileLayer.extend({createTile(at,done){
+    const img=document.createElement('img');img.alt='';
+    fetch(this.getTileUrl(at),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('kartbit');return r.blob()}).then(b=>{
+      img.onload=()=>{URL.revokeObjectURL(img.src);done(null,img)};
+      img.onerror=()=>done(Error('kartbit'),img);
+      img.src=URL.createObjectURL(b);
+    }).catch(e=>done(e,img));
+    return img;
+  }});
+  flow=new Flow(tiles('traffic/map/4/tile/flow/relative0'));
+  let failed=0;
+  flow.on('loading',()=>{failed=0}).on('tileerror',()=>{failed++}).on('load',()=>{
+    flowTime=failed?0:Date.now();
+    $('map-status').textContent=failed?'Får ikke hentet trafikken til hele kartet nå. Prøver igjen om litt.':'Trafikken hentet kl. '+clock(flowTime);
+  }).addTo(map);
+}
+const tryMap=()=>loadMap().catch(()=>{$('map-status').textContent='Får ikke hentet kartet nå. Prøver igjen om litt.'});
+
 /* ---- Kamera ---- */
 for(const [id,name] of CAMERAS){
   const a=el('a','camera',''),img=document.createElement('img');
@@ -343,7 +406,7 @@ const loadCameras=()=>{for(const img of document.querySelectorAll('.camera img')
 
 /* Feiler hentingen, fjernes gamle tall. En utdatert «Ingen kø» er verre enn ingen. */
 const load=()=>{
-  loadCameras();loadRoute();
+  loadCameras();loadRoute();tryMap();
   loadRoads().catch(()=>{if(!$('roads').children.length)$('roads-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'});
   loadTimes().catch(()=>{roads=[];$('mine').replaceChildren();$('others').replaceChildren();$('more').hidden=true;$('status').textContent='Får ikke hentet reisetidene nå. Prøver igjen om litt.'});
 };
