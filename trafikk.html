@@ -12,7 +12,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
-header,main,footer{max-width:1100px;margin:0 auto}
+header,main{max-width:1100px;margin:0 auto}
 header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
 header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
 header svg{width:24px;height:24px;fill:#e2d4d0}
@@ -74,8 +74,6 @@ h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 .camera span{display:block;padding:10px 16px}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .go{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:24px;background:#4a3c50;color:#e2d4d0;font-weight:500;text-decoration:none}
-footer{margin-top:28px;font-size:13px;color:#ae9ca7}
-footer a{color:inherit}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
@@ -118,7 +116,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <p class="key"><span><i style="background:#2eab30"></i>Fri flyt</span><span><i style="background:#f2a33a"></i>Tregt</span><span><i style="background:#ff2323"></i>Kø</span><span><i style="background:#8f1d22"></i>Stengt</span><span id="map-help" hidden>Flytt og zoom med to fingre.</span></p>
 </section>
 </main>
-<footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket. Hele ruten og trafikkart: © TomTom.</footer>
 <script>
 const MINUTE=60e3,DAY=24*60*MINUTE;
 /* Målte strekninger på Nord-Jæren. Området er vest, sør, øst, nord. Tjenesten er åpen for nettlesere, uten nøkkel.
@@ -369,8 +366,9 @@ async function loadMap(){
   const touch=matchMedia('(pointer:coarse)').matches;
   $('map-help').hidden=!touch;
   map=L.map('map',{dragging:!touch,scrollWheelZoom:false,minZoom:9,maxZoom:16,maxBounds:[[58.4,4.9],[59.5,6.6]]}).fitBounds(MAP_AREA);
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  map.attributionControl.setPrefix(false);
   const tiles=path=>TOMTOM+path+'/{z}/{x}/{y}.png?tileSize=512&key='+encodeURIComponent(key);
+  /* TomTom krever at navnet står i selve kartet. De andre kildene står på kilder.html. */
   L.tileLayer(tiles('map/1/tile/basic/night'),{attribution:'© TomTom'}).addTo(map);
   /* Hentes utenom nettleserens mellomlager. Ellers kan gamle farger bli stående med nytt klokkeslett. */
   const Flow=L.TileLayer.extend({createTile(at,done){

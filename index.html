@@ -19,7 +19,7 @@ if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+loc
 /* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
 html{height:100%;background:#1a151e}
 body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
-#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:20px clamp(12px,4vw,48px);padding:18px max(16px,calc(50% - 300px)) 14px}
+#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:20px clamp(12px,4vw,48px);padding:18px max(16px,calc(50% - 300px)) 0}
 .page{width:112px;display:flex;flex-direction:column;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:500;font-size:clamp(17px,2.6vmin,21px);line-height:1.1;text-align:center}
 .page img{display:block;width:clamp(72px,12vmin,96px);height:clamp(72px,12vmin,96px);border-radius:50%;background:#352b3a;transition:transform .15s,background .15s;pointer-events:none}
 .page:active img{transform:scale(.95);background:#4a3c50}
@@ -54,8 +54,10 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 /* Knappene står samlet, høyst fire i bredden. På en lav skjerm er det bare plass til én rad. */
-@media(orientation:landscape) and (max-height:740px){#pages{padding-inline:16px}}
+@media(orientation:landscape) and (max-height:755px){#pages{padding-inline:16px}}
 @media(max-width:560px){#pages{column-gap:clamp(6px,2vw,16px)}.page{width:76px}}
+/* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
+#sources{align-self:center;padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -66,6 +68,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <main id="pages"></main>
+<a id="sources" href="kilder.html">Kilder</a>
 </div>
 <div id="hint" role="status"></div>
 <script src="tibber.js?v=2"></script>
@@ -127,10 +130,10 @@ function showForecast(){
   /* Uten varsel står det hvorfor, så feilen ikke er usynlig. */
   if(hours.length<6)return $('forecast').replaceChildren(el('p',outsideFailed?'Får ikke hentet været fra Meteorologisk institutt. Prøver igjen av seg selv.':'Henter været fra Meteorologisk institutt …'));
   const last=hours.length-1;
-  $('forecast').innerHTML='<h2><span>Værvarsel'+(outside.place===CITY?' for Stavanger':'')+', neste '+last+' timer</span><small>Vær fra Meteorologisk institutt (MET Norway)'+(outside.fetched?', hentet kl. '+clock(outside.fetched):'')+'. Lisens: creativecommons.org/licenses/by/4.0</small></h2><svg role="img"></svg>';
+  $('forecast').innerHTML='<h2><span>Værvarsel'+(outside.place===CITY?' for Stavanger':'')+', neste '+last+' timer</span><small>Meteorologisk institutt</small></h2><svg role="img"></svg>';
   const svg=$('forecast').querySelector('svg'),full=svg.clientWidth;
   /* Tegnes så stort som skjermen har plass til. */
-  const others=matchMedia('(orientation:landscape) and (max-height:740px)').matches?396:565;
+  const others=matchMedia('(orientation:landscape) and (max-height:755px)').matches?411:580;
   const scale=Math.max(1,Math.min(full/610,(innerHeight-others)/172)),width=full/scale;
   svg.style.height=172*scale+'px';svg.setAttribute('viewBox','0 0 '+width+' 172');
   const narrow=width<560,step=narrow?6:3;
@@ -240,7 +243,7 @@ async function loadOutside(){
   store.set('weather',JSON.stringify(outside));
 }
 function readForecast(place,expires,body){
-  return {place,fetched:Date.now(),expires:Math.max(Date.parse(expires)||0,Date.now()+10*MINUTE),
+  return {place,expires:Math.max(Date.parse(expires)||0,Date.now()+10*MINUTE),
     hours:body.properties.timeseries.slice(0,40).map(({time,data})=>{
       const d=data.instant.details,next=data.next_1_hours;
       return {time:Date.parse(time),temp:d.air_temperature,wind:d.wind_speed,from:d.wind_from_direction,rain:next?next.details.precipitation_amount:0};
