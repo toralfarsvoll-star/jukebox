@@ -20,31 +20,43 @@ html{height:100%;background:#0b1f5c}
 body{min-height:100%;display:flex;color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-ui,sans-serif;touch-action:manipulation;
 background:url(landskap.svg) bottom/max(100%,900px) auto no-repeat fixed,radial-gradient(70% 34% at 25% 14%,#2dffc4b0,#2dffc400) fixed,radial-gradient(60% 30% at 80% 22%,#ff5fd290,#ff5fd200) fixed,linear-gradient(#0d1550,#2b2f93 30%,#5b4fc0 52%,#d583cf 74%,#ffc4d6) fixed}
 #pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px 64px;padding:72px 24px}
-.page{display:flex;flex-direction:column;align-items:center;gap:26px;color:#fff;text-decoration:none;font-weight:900;font-size:clamp(26px,6vmin,48px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #1c2a7a,0 0 22px #7fe9ff}
+.page{display:flex;flex-direction:column;align-items:center;gap:24px;color:#fff;text-decoration:none;font-weight:900;font-size:clamp(26px,6vmin,48px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #1c2a7a,0 0 22px #7fe9ff}
 .page img{display:block;border-radius:50%;box-shadow:0 0 0 10px #fff,0 0 0 18px #7fe9ff,0 0 60px #7fe9ff,0 18px 44px #0b1f5caa;transition:transform .15s;pointer-events:none}
 .page:active img{transform:scale(.95)}
-.page img{width:min(38vmin,300px);height:min(38vmin,300px)}
+.page img{width:min(36vmin,280px);height:min(36vmin,280px)}
 #hint{position:fixed;top:64px;right:12px;font:600 14px system-ui,sans-serif;padding:8px 12px;border-radius:12px;background:#14226ce0;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
 #home{flex:1;display:flex;flex-direction:column}
-#temps{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:24px 16px 0;pointer-events:none}
-#temps:empty{display:none}
-#temps:not(:empty)+#pages{padding-top:32px}
-.temp{min-width:132px;max-width:240px;padding:10px 20px 12px;border-radius:26px;background:#14226cb0;box-shadow:0 0 0 2px #7fe9ff80;text-align:center}
-.temp.out{background:#1a6f9ec0;box-shadow:0 0 0 2px #fff}
-.temp span,.temp small{display:block;font:600 16px/1.3 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.temp b{display:block;font-weight:900;font-size:40px;line-height:1.15}
-.temp small{font-size:14px;opacity:.85}
-#credit{position:fixed;left:10px;bottom:6px;font:11px system-ui,sans-serif;color:#14226c;pointer-events:none}
+#temps{padding:16px 16px 0;pointer-events:none}
+#temps:empty,#forecast:empty{display:none}
+#temps h2,#forecast h2{font:700 15px/1.3 system-ui,sans-serif;text-align:center;margin-bottom:8px}
+#temps div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#temps p{min-width:132px;max-width:200px;padding:8px 18px 10px;border-radius:24px;background:#14226cb0;box-shadow:0 0 0 2px #7fe9ff80;text-align:center}
+#temps span,#temps small{display:block;font:600 16px/1.3 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#temps b{display:block;font-weight:900;font-size:36px;line-height:1.15}
+#temps small{font-size:14px;opacity:.85}
+#forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:24px;background:#0b1f5ce0;pointer-events:none}
+#forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;margin:0;text-align:left}
+#forecast h2{font-size:18px}
+#forecast h2 small{font-size:11px;font-weight:400;opacity:.75}
+#forecast svg{display:block;width:100%;overflow:visible}
+#forecast text{font:700 15px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+#forecast .soft{font-size:13px;font-weight:500;fill:#c3d3ff}
+#forecast .row{text-anchor:start}
+#forecast text{paint-order:stroke;stroke:#0b1f5c;stroke-width:3px;stroke-linejoin:round}
+/* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
+#forecast:not(:empty)+#pages{gap:20px clamp(28px,9vw,130px);padding:22px 16px 14px}
+#forecast:not(:empty)+#pages .page{gap:16px;font-size:clamp(20px,4vmin,30px);color:#14226c;text-shadow:0 0 3px #fff,0 0 8px #fff,0 0 16px #fff}
+#forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px);box-shadow:0 0 0 5px #fff,0 0 0 10px #7fe9ff,0 0 34px #7fe9ff}
 </style>
 </head>
 <body>
 <div id="home">
 <div id="temps"></div>
+<div id="forecast"></div>
 <main id="pages"></main>
 </div>
 <div id="hint" role="status"></div>
-<div id="credit"></div>
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
 const PAGES=[
@@ -71,7 +83,8 @@ const OUTSIDE_URL='https://api.met.no/weatherapi/locationforecast/2.0/compact';
 const MINUTE=60e3,LATE=40*MINUTE,GONE=180*MINUTE;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-let inside=null,outside=null;
+const saved=k=>{try{return JSON.parse(store.get(k))}catch(e){return null}};
+let inside=saved('temp_inside'),outside=saved('weather');
 function takeLink(){
   const m=location.hash.match(/^#temp=([\w-]{43})&sted=(-?\d+\.?\d*),(-?\d+\.?\d*)$/);
   if(!m)return;
@@ -79,26 +92,60 @@ function takeLink(){
   history.replaceState(null,'',location.pathname);
   hint('Temperaturen er koblet til');
 }
-function card(name,degrees,note,className){
-  const d=document.createElement('div'),n=document.createElement('span'),t=document.createElement('b'),s=document.createElement('small');
-  d.className='temp '+className;n.textContent=name;s.textContent=note;
-  t.textContent=degrees.toLocaleString('nb-NO',{maximumFractionDigits:1})+'°';
-  d.append(n,t,s);return d;
+const el=(tag,text,...children)=>{const e=document.createElement(tag);e.textContent=text;e.append(...children);return e};
+const degrees=(n,decimals)=>(+n.toFixed(decimals)+0).toLocaleString('nb-NO')+'°';
+const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+/* Øverst: det som er målt hjemme. */
+function showInside(){
+  const age=inside?Date.now()-new Date(inside.updated):Infinity;
+  if(age>GONE)return $('temps').replaceChildren();
+  const cards=inside.sensors.map(s=>el('p','',el('span',s.name),el('b',degrees(s.temperature,1)),el('small',s.humidity+' % fukt')));
+  $('temps').replaceChildren(el('h2',age>LATE?'Målt hjemme kl. '+clock(inside.updated):'Målt hjemme nå'),el('div','',...cards));
 }
-function showTemps(){
-  const cards=[],now=Date.now();
-  /* Varselet gjelder time for time. Vi viser timen som er nærmest nå. */
-  const hour=outside&&outside.hours.reduce((a,b)=>Math.abs(b[0]-now)<Math.abs(a[0]-now)?b:a);
-  const showOutside=hour&&Math.abs(hour[0]-now)<60*MINUTE;
-  if(showOutside)cards.push(card('Ute',hour[1],'varsel nå','out'));
-  if(inside){
-    const taken=new Date(inside.updated),age=now-taken;
-    const clock=taken.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
-    if(age<GONE)for(const s of inside.sensors)cards.push(card(s.name,s.temperature,age>LATE?'målt kl. '+clock:s.humidity+' % fukt',''));
+/* I midten, for seg selv: varselet for det neste døgnet. Hele grader, så det ikke forveksles med målingene.
+   Temperatur, nedbør og vind har hver sin rad, siden de måles i ulike enheter. */
+function showForecast(){
+  const now=Date.now(),hours=outside?outside.hours.filter(h=>h.time>now-30*MINUTE&&h.time<=now+24.5*60*MINUTE):[];
+  if(hours.length<6)return $('forecast').replaceChildren();
+  const last=hours.length-1;
+  $('forecast').innerHTML='<h2><span>Værvarsel, neste '+last+' timer</span><small>MET Norway, creativecommons.org/licenses/by/4.0</small></h2><svg role="img"></svg>';
+  const svg=$('forecast').querySelector('svg'),full=svg.clientWidth;
+  /* Tegnes så stort som skjermen har plass til. */
+  const scale=Math.max(1,Math.min(full/610,(innerHeight-440)/172)),width=full/scale;
+  svg.style.height=172*scale+'px';svg.setAttribute('viewBox','0 0 '+width+' 172');
+  const narrow=width<560,step=narrow?6:3;
+  const left=narrow?70:90,right=width-22,x=i=>left+(right-left)*i/last;
+  const text=(px,py,t,c)=>'<text x="'+px+'" y="'+py+'" class="'+(c||'')+'">'+t+'</text>';
+  let marks=text(0,58,'°C','soft row')+text(0,114,narrow?'Regn mm':'Nedbør mm','soft row')+text(0,143,'Vind m/s','soft row');
+
+  const temps=hours.map(h=>h.temp),low=Math.min(...temps),high=Math.max(...temps);
+  /* Minst seks grader i høyden, så små endringer ikke ser dramatiske ut. */
+  const span=Math.max(6,high-low),base=(low+high-span)/2,y=t=>74-46*(t-base)/span;
+  if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#fff" stroke-opacity=".35"/>'+text(left-34,y(0)+4,'0°','soft');
+  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#ffc83d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+
+  /* Søylene er millimeter per time. Tallet er summen for timene fram til neste klokkeslett. */
+  const rain=hours.slice(0,last).map(h=>h.rain),most=Math.max(2,...rain),slot=(right-left)/last;
+  marks+='<path d="M'+left+' 118H'+right+'" stroke="#fff" stroke-opacity=".25"/>';
+  rain.forEach((mm,i)=>{if(mm>0){const h=Math.max(2,18*mm/most);marks+='<rect x="'+(x(i)+1)+'" y="'+(118-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#5b9bff"/>'}});
+  if(!rain.some(mm=>mm>0))marks+=text((left+right)/2,113,'Ingen nedbør i vente','soft');
+  for(let i=0;i<last;i+=step){
+    const part=rain.slice(i,i+step),sum=part.reduce((a,b)=>a+b,0);
+    if(sum>=.05)marks+=text(x(i+part.length/2),97,sum.toLocaleString('nb-NO',{maximumFractionDigits:1}),'soft');
   }
-  $('temps').replaceChildren(...cards);
-  $('credit').textContent=showOutside?'Værdata: MET Norway, creativecommons.org/licenses/by/4.0':'';
+
+  hours.forEach((h,i)=>{
+    if(i%step)return;
+    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#ffc83d" stroke="#0b1f5c" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
+    /* Pilen viser hvilken vei det blåser. MET oppgir hvor vinden kommer fra. */
+    marks+=text(x(i)-9,143,Math.round(h.wind))+'<path d="M0 7V-6M-4-2 0-7 4-2" transform="translate('+(x(i)+12)+' 138) rotate('+(h.from+180)+')" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+    marks+=text(x(i),166,i?clock(h.time):'Nå','soft');
+  });
+  svg.innerHTML=marks;
+  const winds=hours.map(h=>h.wind),total=rain.reduce((a,b)=>a+b,0);
+  svg.setAttribute('aria-label','Temperatur '+degrees(low,0)+' til '+degrees(high,0)+', nedbør '+total.toLocaleString('nb-NO',{maximumFractionDigits:1})+' mm, vind '+Math.round(Math.min(...winds))+' til '+Math.round(Math.max(...winds))+' meter per sekund');
 }
+const showTemps=()=>{showInside();showForecast()};
 async function loadInside(){
   const key=store.get('temp_key');
   if(!key)return;
@@ -106,11 +153,11 @@ async function loadInside(){
   if(!r.ok)return;
   const box=await r.json(),k=await crypto.subtle.importKey('raw',bytes(key),'AES-GCM',false,['decrypt']);
   inside=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(box.iv)},k,bytes(box.data))));
+  store.set('temp_inside',JSON.stringify(inside));
 }
 async function loadOutside(){
   const place=store.get('temp_place');
   if(!place)return;
-  try{outside=JSON.parse(store.get('temp_outside'))}catch(e){}
   if(outside&&outside.place!==place)outside=null;
   /* MET ber om at vi ikke spør igjen før svaret har gått ut. */
   if(outside&&Date.now()<outside.expires)return;
@@ -119,12 +166,17 @@ async function loadOutside(){
   if(!r.ok)return;
   const series=(await r.json()).properties.timeseries;
   outside={place,expires:Math.max(Date.parse(r.headers.get('expires'))||0,Date.now()+10*MINUTE),
-    hours:series.slice(0,30).map(x=>[Date.parse(x.time),x.data.instant.details.air_temperature])};
-  store.set('temp_outside',JSON.stringify(outside));
+    hours:series.slice(0,40).map(({time,data})=>{
+      const d=data.instant.details,next=data.next_1_hours;
+      return {time:Date.parse(time),temp:d.air_temperature,wind:d.wind_speed,from:d.wind_from_direction,rain:next?next.details.precipitation_amount:0};
+    })};
+  store.set('weather',JSON.stringify(outside));
 }
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
 const loadTemps=()=>{for(const load of [loadInside,loadOutside])load().catch(()=>{}).then(showTemps)};
-takeLink();loadTemps();
+/* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
+takeLink();showTemps();loadTemps();
+addEventListener('resize',showTemps);
 addEventListener('hashchange',()=>{takeLink();loadTemps()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTemps()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
