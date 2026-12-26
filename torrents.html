@@ -31,6 +31,7 @@ input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radi
 button{height:48px;padding:0 24px;border:0;border-radius:24px;background:#e2d4d0;color:#1a151e;font:500 17px system-ui,sans-serif;cursor:pointer}
 #change{background:none;color:#ae9ca7;text-decoration:underline;text-underline-offset:3px}
 #ready{display:grid;justify-items:center}
+#setup{order:-1}
 #missing:empty{display:none}
 #error{color:#e5a99b}
 #error:empty{display:none}
@@ -49,6 +50,17 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <h1>Torrents</h1>
 </header>
 <main>
+<div id="apps">
+<a data-port="7878" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 4v16M16.5 4v16M3 9.3h4.5M3 14.7h4.5M16.5 9.3H21M16.5 14.7H21"/></svg><b>Radarr</b><span>Filmer</span></a>
+<a data-port="8989" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/></svg><b>Sonarr</b><span>Serier</span></a>
+<a data-port="8096" data-path="web/" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.3v7.4l6-3.7z"/></svg><b>Jellyfin</b><span>Se film og serier</span></a>
+<a data-port="8080" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v8.5M8.5 12.5 12 16l3.5-3.5"/></svg><b>qBittorrent</b><span>Nedlastinger</span></a>
+<a data-port="7474" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l9-11.5h-6.5z"/></svg><b>Autobrr</b><span>Automatisk henting</span></a>
+<a data-port="8766" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>Felles</b><span>Delt mappe</span></a>
+<a id="rustdesk" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M12 16.5V20M8 20h8M9.7 12.5l4.6-4.6M10.8 7.9h3.5v3.5"/></svg><b>RustDesk</b><span>Fjernstyring</span></a>
+</div>
+<p id="missing" class="note" role="status"></p>
+<div id="ready" hidden><p class="note">Alt unntatt RustDesk virker bare på hjemmenettet, når PC-en er på.</p><button type="button" id="change">Endre adresse</button></div>
 <form id="setup" hidden>
 <label for="host">Adressen til PC-en hjemme</label>
 <input id="host" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.x.x" aria-describedby="error help">
@@ -56,17 +68,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <button>Lagre</button>
 <p class="note" id="help">Lagres bare på denne enheten.</p>
 </form>
-<div id="apps">
-<a data-port="7878" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 4v16M16.5 4v16M3 9.3h4.5M3 14.7h4.5M16.5 9.3H21M16.5 14.7H21"/></svg><b>Radarr</b><span>Filmer</span></a>
-<a data-port="8989" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/></svg><b>Sonarr</b><span>Serier</span></a>
-<a data-port="8096" data-path="web/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.3v7.4l6-3.7z"/></svg><b>Jellyfin</b><span>Se film og serier</span></a>
-<a data-port="8080" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v8.5M8.5 12.5 12 16l3.5-3.5"/></svg><b>qBittorrent</b><span>Nedlastinger</span></a>
-<a data-port="7474" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l9-11.5h-6.5z"/></svg><b>Autobrr</b><span>Automatisk henting</span></a>
-<a data-port="8766" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>Felles</b><span>Delt mappe</span></a>
-<a id="rustdesk" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M12 16.5V20M8 20h8M9.7 12.5l4.6-4.6M10.8 7.9h3.5v3.5"/></svg><b>RustDesk</b><span>Fjernstyring</span></a>
-</div>
-<p id="missing" class="note" role="status"></p>
-<div id="ready" hidden><p class="note">Alt unntatt RustDesk virker bare på hjemmenettet, når PC-en er på.</p><button type="button" id="change">Endre adresse</button></div>
 </main>
 <script>
 /* Adressen til PC-en lagres på enheten, enten fra skjemaet eller via en lenke (#pc=adresse).

@@ -24,8 +24,9 @@ h2{margin:32px 0 12px;font-size:18px;color:#ae9ca7}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .channel{display:flex;border:2px solid transparent;border-radius:14px;background:#26202bd9}
 .channel.on{border-color:#e2d4d0;background:#40343f}
-.channel button{min-height:64px;border:0;border-radius:12px;background:none;color:#e2d4d0;cursor:pointer}
-.play{flex:1;min-width:0;padding:12px 0 12px 16px;font:600 18px system-ui,sans-serif;text-align:left}
+.channel button,.channel a{min-height:64px;border:0;border-radius:12px;background:none;color:#e2d4d0;cursor:pointer}
+.play{flex:1;min-width:0;padding:12px 0 12px 16px;font:600 18px system-ui,sans-serif;text-align:left;text-decoration:none}
+a.play{align-content:center}
 .play small{display:block;margin-top:3px;font-weight:400;font-size:14px;color:#ae9ca7}
 .star{width:56px;padding:16px}
 .star svg{fill:none;stroke:#ae9ca7;stroke-width:1.8;stroke-linejoin:round}
@@ -54,11 +55,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </header>
 <main>
 <section id="favorites" hidden><h2>Favoritter</h2><div class="list" id="favorite"></div></section>
-<details id="all"><summary>Alle kanaler</summary>
-<div class="list" id="national"></div>
-<h2>P1 der du bor</h2>
-<div class="list" id="district"></div>
-</details>
+<div id="all">
+<details><summary>Radio Rock, Radio Norge, P4 og flere</summary><div class="list" id="commercial"></div></details>
+<details><summary>Lokalradio i Rogaland</summary><div class="list" id="local"></div></details>
+<details><summary>NRK</summary><div class="list" id="national"></div></details>
+<details><summary>NRK P1 der du bor</summary><div class="list" id="district"></div></details>
+</div>
 </main>
 <div id="bar" hidden>
 <button id="stop" aria-label="Stopp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg></button>
@@ -79,13 +81,32 @@ const DISTRICT=[
   ['Nordland','p1_dk4'],['Rogaland','p1_dk9'],['Sogn og Fjordane','p1_dk7'],['Stor-Oslo','p1'],['Sørlandet','p1_dk10'],
   ['Telemark','p1_dk11'],['Troms','p1_dk3'],['Trøndelag','p1_dk5'],['Vestfold','p1_dk12'],['Østfold','p1_dk15']
 ];
+/* Bauer legger selv ut direkteadressene for bruk i egne avspillere: https://www.hvordanlytte.no/ */
+const BAUER_STREAM='https://live-bauerno.sharp-stream.com/';
+const BAUER=[
+  ['Radio Rock','radiorock'],['Radio Norge','radionorge'],['Kiss','kiss'],['Topp 40','top40'],
+  ['Norsk Pop','norskpop'],['Vinyl','vinyl'],['BIG Hiphop & RnB','station10'],['P24-7 Mix','p247mix'],['P24-7 Kos','p247kos'],
+  ['Juleradioen','station17','Bare rundt jul']
+];
+/* Kanaler som skal høres i eierens egen spiller. P4-gruppen tillater ikke at strømmene brukes på nettsider uten skriftlig
+   avtale (https://www.lydenavradio.no/hjelp/direktelenker-til-vaare-radiokanaler), og de andre oppgir bare sin egen spiller. */
+const LINKS=[
+  ['P4-kanalene','https://www.lydenavradio.no/','P4 til P12','commercial'],
+  ['JærRadioen','https://jaerradioen.no/radioplayer','','local'],
+  ['Radio Sandnes','https://radiosandnes.no/radioplayer','','local'],
+  ['Radio Atlantic','https://radioatlantic.no/radioplayer','','local'],
+  ['Radio Nordsjø','https://radionordsjo.no/radioplayer','','local']
+];
 const $=id=>document.getElementById(id),audio=$('audio');
 /* Navnet på kanalen som spiller. Sist brukte kanal starter av seg selv når radioen åpnes. */
 let current=null;
 const store={get:k=>{try{return localStorage.getItem('radio_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('radio_'+k,v)}catch(e){}}};
 const CHANNELS=[
-  ...NATIONAL.map(([label,slug,note])=>({name:label,label,slug,note,list:'national'})),
-  ...DISTRICT.map(([label,slug])=>({name:'NRK P1 '+label,label,slug,list:'district'}))
+  ...NATIONAL.map(([label,slug,note])=>({name:label,label,url:STREAM+slug,note,list:'national'})),
+  ...DISTRICT.map(([label,slug])=>({name:'NRK P1 '+label,label,url:STREAM+slug,list:'district'})),
+  ...BAUER.map(([label,slug,note])=>({name:label,label,url:BAUER_STREAM+slug+'_no_mp3',note,list:'commercial'})),
+  {name:'Radio 102',label:'Radio 102',url:'https://lyd1.lokalradio.no/radio102_hq',note:'Haugesund',list:'local'},
+  ...LINKS.map(([label,link,note,list])=>({name:label,label,link,note:(note?note+'. ':'')+'Åpner egen side',list}))
 ];
 const readFavorites=()=>{try{const f=JSON.parse(store.get('favorites'));return Array.isArray(f)?f:[]}catch(e){return []}};
 let favorites=readFavorites();
@@ -93,9 +114,9 @@ let favorites=readFavorites();
 function show(name,state){$('bar').hidden=!name;$('now').textContent=name||'';$('state').textContent=state||''}
 function select(name){current=name;document.querySelectorAll('.channel').forEach(c=>c.classList.toggle('on',c.dataset.name===name))}
 function stop(){select(null);audio.pause();audio.removeAttribute('src');audio.load();show()}
-function play({name,slug}){
+function play({name,url}){
   select(name);store.set('last',name);show(name,'Kobler til …');
-  audio.src=STREAM+slug;
+  audio.src=url;
   audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError')$('state').textContent='Trykk på kanalen for å starte'});
   if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'Direkte'});
@@ -109,9 +130,10 @@ audio.onerror=audio.onended=()=>{if(current){select(null);$('state').textContent
 $('stop').onclick=stop;
 
 function row(channel,label){
-  const c=document.createElement('div'),b=document.createElement('button'),star=document.createElement('button');
+  const c=document.createElement('div'),b=document.createElement(channel.link?'a':'button'),star=document.createElement('button');
   c.className='channel';c.dataset.name=channel.name;c.classList.toggle('on',channel.name===current);
-  b.className='play';b.textContent=label;b.onclick=()=>play(channel);
+  b.className='play';b.textContent=label;
+  if(channel.link){b.href=channel.link;b.target='_blank';b.rel='noopener';b.onclick=stop}else b.onclick=()=>play(channel);
   if(channel.note){const s=document.createElement('small');s.textContent=channel.note;b.append(s)}
   star.className='star';star.setAttribute('aria-label','Favoritt: '+channel.name);star.setAttribute('aria-pressed',favorites.includes(channel.name));
   star.innerHTML='<svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg>';
@@ -121,7 +143,7 @@ function row(channel,label){
 function showFavorites(){
   $('favorite').replaceChildren(...CHANNELS.filter(c=>favorites.includes(c.name)).map(c=>row(c,c.name)));
   $('favorites').hidden=!$('favorite').children.length;
-  if($('favorites').hidden)$('all').open=true;
+  if($('favorites').hidden)$('all').querySelector('details').open=true;
 }
 function toggleFavorite(name){
   favorites=favorites.includes(name)?favorites.filter(f=>f!==name):[...favorites,name];
@@ -131,7 +153,7 @@ function toggleFavorite(name){
 for(const c of CHANNELS)$(c.list).append(row(c,c.label));
 showFavorites();
 addEventListener('pagehide',stop);
-addEventListener('pageshow',()=>{const c=CHANNELS.find(c=>c.name===store.get('last'));if(c)play(c)});
+addEventListener('pageshow',()=>{const c=CHANNELS.find(c=>c.url&&c.name===store.get('last'));if(c)play(c)});
 </script>
 </body>
 </html>
