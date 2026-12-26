@@ -7,7 +7,7 @@
 if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+location.search);
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#23282a">
+<meta name="theme-color" content="#1a151e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,45 +17,45 @@ if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+loc
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
-html{height:100%;background:#23282a}
-body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif;touch-action:manipulation}
+html{height:100%;background:#1a151e}
+body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
 #pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px 64px;padding:72px 24px}
 .page{display:flex;flex-direction:column;align-items:center;gap:20px;color:inherit;text-decoration:none;font-weight:500;font-size:clamp(24px,5vmin,40px);line-height:1.1;text-align:center}
-.page img{display:block;width:min(36vmin,280px);height:min(36vmin,280px);border-radius:50%;background:#343b3d;transition:transform .15s,background .15s;pointer-events:none}
-.page:active img{transform:scale(.95);background:#434b4d}
-.page:focus-visible{outline:2px solid #eceae4;outline-offset:8px;border-radius:12px}
-#hint{position:fixed;top:64px;right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#434b4d;opacity:0;transition:opacity .3s;pointer-events:none}
+.page img{display:block;width:min(36vmin,280px);height:min(36vmin,280px);border-radius:50%;background:#352b3a;transition:transform .15s,background .15s;pointer-events:none}
+.page:active img{transform:scale(.95);background:#4a3c50}
+.page:focus-visible{outline:2px solid #e2d4d0;outline-offset:8px;border-radius:12px}
+#hint{position:fixed;top:64px;right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#4a3c50;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
 /* For de voksne: liten, dempet og må holdes inne, så et barn ikke åpner fjernstyringen med et trykk. */
-#remote{position:fixed;top:8px;right:8px;width:48px;height:48px;border:0;border-radius:50%;background:none;color:#aeb5b3;touch-action:none}
+#remote{position:fixed;top:8px;right:8px;width:48px;height:48px;border:0;border-radius:50%;background:none;color:#ae9ca7;touch-action:none}
 #remote svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #remote .ring{opacity:0;transform:rotate(-90deg);stroke-dasharray:100;stroke-dashoffset:100}
-#remote.holding{color:#eceae4}
+#remote.holding{color:#e2d4d0}
 #remote.holding .ring{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
-#remote.ready{background:#434b4d}
-#remote:focus-visible{outline:2px solid #eceae4}
+#remote.ready{background:#4a3c50}
+#remote:focus-visible{outline:2px solid #e2d4d0}
 #home{flex:1;display:flex;flex-direction:column}
 #temps{padding:16px 16px 0;pointer-events:none}
 #temps:empty,#forecast:empty{display:none}
-#temps h2{font-size:15px;font-weight:500;line-height:1.3;text-align:center;margin-bottom:8px;color:#aeb5b3}
+#temps h2{font-size:15px;font-weight:500;line-height:1.3;text-align:center;margin-bottom:8px;color:#ae9ca7}
 #temps div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-#temps p{min-width:132px;max-width:200px;padding:8px 18px 10px;border-radius:16px;background:#2c3234;text-align:center}
+#temps p{min-width:132px;max-width:200px;padding:8px 18px 10px;border-radius:16px;background:#26202bd9;text-align:center}
 #temps span,#temps small{display:block;font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #temps b{display:block;font-weight:600;font-size:36px;line-height:1.15}
-#temps small{font-size:14px;font-weight:400;color:#aeb5b3}
+#temps small{font-size:14px;font-weight:400;color:#ae9ca7}
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
-#waste{align-self:center;margin:14px 16px 0;padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#aeb5b3;pointer-events:none}
+#waste{align-self:center;margin:14px 16px 0;padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7;pointer-events:none}
 #waste:empty{display:none}
-#waste b{font-weight:600;color:#eceae4}
-#waste.soon{background:#d9b679;color:#23282a;font-size:24px}
+#waste b{font-weight:600;color:#e2d4d0}
+#waste.soon{background:#d3b076;color:#1a151e;font-size:24px}
 #waste.soon b{color:inherit}
 #waste small{display:block;font-size:14px}
-#forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:16px;background:#2c3234;pointer-events:none}
+#forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:16px;background:#26202bd9;pointer-events:none}
 #forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;font-size:18px;font-weight:500;line-height:1.3}
-#forecast h2 small{font-size:11px;font-weight:400;color:#aeb5b3}
+#forecast h2 small{font-size:11px;font-weight:400;color:#ae9ca7}
 #forecast svg{display:block;width:100%;overflow:visible}
-#forecast text{font-size:15px;font-weight:600;fill:#eceae4;text-anchor:middle;paint-order:stroke;stroke:#2c3234;stroke-width:3px;stroke-linejoin:round}
-#forecast .soft{font-size:13px;font-weight:400;fill:#aeb5b3}
+#forecast text{font-size:15px;font-weight:600;fill:#e2d4d0;text-anchor:middle;paint-order:stroke;stroke:#26202b;stroke-width:3px;stroke-linejoin:round}
+#forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 /* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
 #forecast:not(:empty)+#pages{gap:20px clamp(28px,9vw,130px);padding:22px 16px 14px}
@@ -63,6 +63,8 @@ body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif
 #forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
 /* I høydeformat: tre og to knapper, i stedet for fire og én. */
 @media(orientation:portrait){#forecast:not(:empty)+#pages{padding-inline:max(16px,calc(50% - 320px))}}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
 </head>
 <body>
@@ -161,13 +163,13 @@ function showForecast(){
   const temps=hours.map(h=>h.temp),low=Math.min(...temps),high=Math.max(...temps);
   /* Minst seks grader i høyden, så små endringer ikke ser dramatiske ut. */
   const span=Math.max(6,high-low),base=(low+high-span)/2,y=t=>74-46*(t-base)/span;
-  if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#eceae4" stroke-opacity=".35"/>'+text(left-34,y(0)+4,'0°','soft');
-  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#d9b679" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".35"/>'+text(left-34,y(0)+4,'0°','soft');
+  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#c99a80" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
 
   /* Søylene er millimeter per time. Tallet er summen for timene fram til neste klokkeslett. */
   const rain=hours.slice(0,last).map(h=>h.rain),most=Math.max(2,...rain),slot=(right-left)/last;
-  marks+='<path d="M'+left+' 118H'+right+'" stroke="#eceae4" stroke-opacity=".25"/>';
-  rain.forEach((mm,i)=>{if(mm>0){const h=Math.max(2,18*mm/most);marks+='<rect x="'+(x(i)+1)+'" y="'+(118-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#7fa3b8"/>'}});
+  marks+='<path d="M'+left+' 118H'+right+'" stroke="#e2d4d0" stroke-opacity=".25"/>';
+  rain.forEach((mm,i)=>{if(mm>0){const h=Math.max(2,18*mm/most);marks+='<rect x="'+(x(i)+1)+'" y="'+(118-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#8f86a3"/>'}});
   if(!rain.some(mm=>mm>0))marks+=text((left+right)/2,113,'Ingen nedbør i vente','soft');
   for(let i=0;i<last;i+=step){
     const part=rain.slice(i,i+step),sum=part.reduce((a,b)=>a+b,0);
@@ -176,9 +178,9 @@ function showForecast(){
 
   hours.forEach((h,i)=>{
     if(i%step)return;
-    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#d9b679" stroke="#2c3234" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
+    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#c99a80" stroke="#26202b" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
     /* Pilen viser hvilken vei det blåser. MET oppgir hvor vinden kommer fra. */
-    marks+=text(x(i)-9,143,Math.round(h.wind))+'<path d="M0 7V-6M-4-2 0-7 4-2" transform="translate('+(x(i)+12)+' 138) rotate('+(h.from+180)+')" fill="none" stroke="#eceae4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+    marks+=text(x(i)-9,143,Math.round(h.wind))+'<path d="M0 7V-6M-4-2 0-7 4-2" transform="translate('+(x(i)+12)+' 138) rotate('+(h.from+180)+')" fill="none" stroke="#e2d4d0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     marks+=text(x(i),166,i?clock(h.time):'Nå','soft');
   });
   svg.innerHTML=marks;

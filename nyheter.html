@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#23282a">
+<meta name="theme-color" content="#1a151e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -11,42 +11,45 @@
 <title>Nyheter</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{min-height:100vh;padding:20px;color:#eceae4;background:#23282a;font:400 17px/1.45 system-ui,sans-serif}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
 header,main,footer{max-width:1100px;margin:0 auto}
 header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
-header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#343b3d}
-header svg{width:24px;height:24px;fill:#eceae4}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
 h1{font-size:28px;font-weight:600}
 [hidden]{display:none!important}
 #tabs{display:flex;gap:8px;margin-left:auto}
-#tabs button{height:48px;padding:0 20px;border:0;border-radius:24px;background:#2c3234;color:#aeb5b3;font:500 17px system-ui,sans-serif;cursor:pointer}
-#tabs button[aria-selected=true]{background:#eceae4;color:#23282a}
+#tabs button{height:48px;padding:0 20px;border:0;border-radius:24px;background:#26202b;color:#ae9ca7;font:500 17px system-ui,sans-serif;cursor:pointer}
+#tabs button[aria-selected=true]{background:#e2d4d0;color:#1a151e}
 .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px;align-items:start}
 h2{font-size:18px;font-weight:600}
-.status{margin-bottom:10px;font-size:14px;color:#aeb5b3}
+.status{margin-bottom:10px;font-size:14px;color:#ae9ca7}
 .list{display:grid;gap:8px}
 #nrk{row-gap:8px}
-details,.empty{border-radius:14px;background:#2c3234;overflow-wrap:anywhere}
+details,.empty{border-radius:14px;background:#26202bd9;overflow-wrap:anywhere}
 summary{position:relative;padding:12px 48px 12px 16px;border-radius:14px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"";position:absolute;right:20px;top:20px;width:9px;height:9px;border:solid #aeb5b3;border-width:0 2px 2px 0;transform:rotate(45deg)}
+summary::after{content:"";position:absolute;right:20px;top:20px;width:9px;height:9px;border:solid #ae9ca7;border-width:0 2px 2px 0;transform:rotate(45deg)}
 details[open] summary::after{top:25px;transform:rotate(225deg)}
 summary b,summary span,summary small{display:block}
 summary b{font-weight:600}
-summary small{font-size:14px;color:#aeb5b3}
+summary small{font-size:14px;color:#ae9ca7}
 summary .text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 details[open] .text{display:block}
 .body{padding:0 16px 14px}
 .body p+p{margin-top:8px}
 .body p:empty{display:none}
-.go{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:8px 20px;border-radius:24px;background:#434b4d;color:#eceae4;font-weight:500;text-decoration:none}
+.go{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:8px 20px;border-radius:24px;background:#4a3c50;color:#e2d4d0;font-weight:500;text-decoration:none}
 #papers{display:flex;flex-wrap:wrap;gap:0 10px}
 .papers{margin-top:20px}
-.empty{padding:12px 16px;color:#aeb5b3}
+.empty{padding:12px 16px;color:#ae9ca7}
 @media(max-width:600px){header{flex-wrap:wrap}#tabs{width:100%;margin:0}#tabs button{flex:1;padding:0 8px}}
-footer{margin-top:28px;font-size:13px;color:#aeb5b3}
+footer{margin-top:28px;font-size:13px;color:#ae9ca7}
 footer a{color:inherit}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #eceae4;outline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
 </head>
 <body>
