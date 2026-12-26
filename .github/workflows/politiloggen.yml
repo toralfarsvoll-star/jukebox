@@ -1,0 +1,44 @@
+# Politiloggen kan ikke leses direkte fra nettleseren. Denne jobben henter meldingene fra det siste døgnet
+# og legger dem på grenen «nyheter», som nyheter.html leser.
+# Grenen skrives over hver gang, så gamle meldinger om folk ikke blir liggende i historikken.
+name: Politiloggen
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/politiloggen.yml']
+permissions:
+  contents: write
+concurrency: politiloggen
+jobs:
+  hent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hent og legg ut
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Svarer ikke politiet, beholdes forrige fil. Siden viser selv hvor gammel den er.
+          if ! curl -fsS --retry 3 --max-time 30 -A 'PolitiloggenIntegration Nyhetsside' -o svar.json \
+            'https://api.politiloggen.politiet.no/messagethreads?Municipalities=Stavanger&TimeSpanType=LastDay&Take=20'; then
+            echo '::warning::Fikk ikke svar fra politiloggen'
+            exit 0
+          fi
+          mkdir ut
+          jq -c '{
+            updated: (now | todate),
+            source: "Politiloggen, Politiet. Norsk lisens for offentlige data (NLOD) 2.0: https://data.norge.no/nlod/no/2.0",
+            threads: [.messageThreads[] | {
+              id, category, area, isActive, lastMessageOn,
+              messages: [.messages | sort_by(.createdOn)[] | select(.type == "Published" or .type == "Edited") | {text, createdOn}]
+            } | select(.messages | length > 0)]
+          }' svar.json > ut/politiloggen.json
+          cd ut
+          git init -q -b nyheter
+          git add politiloggen.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Politiloggen, siste døgn'
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$REPO.git" nyheter
