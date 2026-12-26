@@ -98,10 +98,11 @@ document.oncontextmenu=e=>e.preventDefault();
    og lagrer dem i nettleseren. Uten nøkkel vises ikke målingene, og uten sted
    gjelder været Stavanger sentrum. Skriv dem aldri inn her, siden denne filen er offentlig.
    Inne: en PC legger målingene kryptert på GitHub. Ute: varsel fra MET Norway, også når PC-en er av. */
-const INSIDE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox-data/main/temp.json';
+/* api.github.com gir målingene uten forsinkelse, men tåler bare 60 spørsmål i timen. Da er raw reserve, opptil fem minutter gammel. */
+const INSIDE_URLS=['https://api.github.com/repos/toralfarsvoll-star/jukebox-data/contents/temp.json','https://raw.githubusercontent.com/toralfarsvoll-star/jukebox-data/main/temp.json'];
 const OUTSIDE_URL='https://api.met.no/weatherapi/locationforecast/2.0/compact';
 const CITY='58.97,5.73'; /* Stavanger sentrum, grovt avrundet. */
-const MINUTE=60e3,LATE=40*MINUTE,GONE=180*MINUTE;
+const MINUTE=60e3,LATE=20*MINUTE,GONE=180*MINUTE;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const saved=k=>{try{return JSON.parse(store.get(k))}catch(e){return null}};
@@ -203,13 +204,20 @@ const usage=tibber.live(d=>{
 });
 /* Hver del tegnes for seg, så en feil i én ikke skjuler resten. */
 const showTemps=()=>{for(const show of [showInside,showWaste,showPower,showForecast])try{show()}catch(e){console.error(e)}};
+async function fetchInside(url){
+  const r=await fetch(url,{cache:'no-cache',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(20e3)});
+  if(!r.ok)throw new Error('GitHub svarte '+r.status);
+  return r.json();
+}
 async function loadInside(){
   const key=store.get('temp_key');
   if(!key)return;
-  const r=await fetch(INSIDE_URL,{cache:'no-store'});
-  if(!r.ok)return;
-  const box=await r.json(),k=await crypto.subtle.importKey('raw',bytes(key),'AES-GCM',false,['decrypt']);
-  inside=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(box.iv)},k,bytes(box.data))));
+  const box=await fetchInside(INSIDE_URLS[0]).catch(()=>fetchInside(INSIDE_URLS[1]));
+  const k=await crypto.subtle.importKey('raw',bytes(key),'AES-GCM',false,['decrypt']);
+  const found=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(box.iv)},k,bytes(box.data))));
+  /* Reserven kan være eldre enn det som alt vises. */
+  if(inside&&Date.parse(found.updated)<Date.parse(inside.updated))return;
+  inside=found;
   store.set('temp_inside',JSON.stringify(inside));
 }
 async function loadOutside(){
@@ -241,14 +249,17 @@ function readForecast(place,expires,body){
     })};
 }
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
-const loadTemps=()=>{for(const load of [loadInside,loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
+const loadTemps=()=>{for(const load of [loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
+const loadMeasured=()=>loadInside().catch(()=>{}).then(showTemps),loadAll=()=>{loadMeasured();loadTemps()};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
-takeLink();showTemps();loadTemps();
+takeLink();showTemps();loadAll();
 if(!document.hidden)usage.start();
 addEventListener('resize',showTemps);
-addEventListener('hashchange',()=>{takeLink();loadTemps()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadTemps();usage.start()});
+addEventListener('hashchange',()=>{takeLink();loadAll()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadAll();usage.start()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
+/* PC-en sender nye målinger hvert femte minutt. Vi spør litt oftere, så de vises raskt. */
+setInterval(()=>{if(!document.hidden)loadMeasured()},3*MINUTE);
 </script>
 </body>
 </html>
