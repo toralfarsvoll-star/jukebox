@@ -46,7 +46,7 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
 #lines{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin:14px 16px 0;pointer-events:none}
 #lines:not(:has(>:not(:empty))){display:none}
-#waste,#usage,#power{padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7}
+#waste,#usage,#power{padding:8px 18px;border-radius:16px;font-size:20px;line-height:1.35;text-align:center;color:#ae9ca7}
 #waste:empty,#usage:empty,#power:empty{display:none}
 #usage{font-variant-numeric:tabular-nums}
 #waste b,#usage b,#power b{font-weight:600;color:#e2d4d0}
@@ -61,11 +61,11 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 /* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
-#forecast:not(:empty)+#pages{gap:20px clamp(24px,3.6vw,110px);padding:22px 16px 14px}
-#forecast:not(:empty)+#pages .page{gap:12px;font-size:clamp(18px,3.4vmin,26px)}
-#forecast:not(:empty)+#pages img{width:clamp(84px,17vmin,136px);height:clamp(84px,17vmin,136px)}
+#forecast:not(:empty)+#pages{gap:20px clamp(24px,5vw,110px);padding:18px 16px 14px}
+#forecast:not(:empty)+#pages .page{gap:8px;font-size:clamp(17px,2.6vmin,21px)}
+#forecast:not(:empty)+#pages img{width:clamp(72px,12vmin,96px);height:clamp(72px,12vmin,96px)}
 /* I høydeformat: høyst fire knapper i bredden. */
-@media(orientation:portrait){#forecast:not(:empty)+#pages{padding-inline:max(16px,calc(50% - 320px))}}
+@media(orientation:portrait){#forecast:not(:empty)+#pages{column-gap:clamp(24px,7vw,64px);padding-inline:max(16px,calc(50% - 320px))}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -159,7 +159,7 @@ function showForecast(){
   $('forecast').innerHTML='<h2><span>Værvarsel, neste '+last+' timer</span><small>MET Norway, creativecommons.org/licenses/by/4.0</small></h2><svg role="img"></svg>';
   const svg=$('forecast').querySelector('svg'),full=svg.clientWidth;
   /* Tegnes så stort som skjermen har plass til. */
-  const scale=Math.max(1,Math.min(full/610,(innerHeight-440)/172)),width=full/scale;
+  const scale=Math.max(1,Math.min(full/610,(innerHeight-396)/172)),width=full/scale;
   svg.style.height=172*scale+'px';svg.setAttribute('viewBox','0 0 '+width+' 172');
   const narrow=width<560,step=narrow?6:3;
   const left=narrow?84:90,right=width-22,x=i=>left+(right-left)*i/last;
@@ -220,11 +220,11 @@ function showWaste(){
   box.replaceChildren('Tømmes ',el('b',when),': '+what);
   if(left(all[all.length-1])<14)box.append(el('small','Tømmekalenderen må snart fornyes'));
 }
-/* Strømprisen nå og når den er lavest. Nettbrettet kobles til Tibber på strømsiden. Uten det vises ingenting. */
+/* Prisen Tibber viser nå, og det strømmen faktisk koster med Norgespris og nettleie. Nettbrettet kobles til Tibber på strømsiden. Uten det vises ingenting. */
 function showPower(){
-  const now=tibber.current(),best=tibber.cheapest();
+  const now=tibber.current(),total=tibber.total(Date.now());
   if(!now)return $('power').replaceChildren();
-  $('power').replaceChildren('Strøm nå ',el('b',tibber.ore(now.price)),best?', billigst '+tibber.when(best):'');
+  $('power').replaceChildren('Tibber ',el('b',tibber.ore(now.price)),...(total==null?[]:[', totalt ',el('b',tibber.ore(total))]));
 }
 /* Forbruket akkurat nå, fra Pulse. Tallet byttes høyst hvert tiende sekund, så siden er rolig. Mangler målingen, vises ingenting. */
 let usageShown=0;
