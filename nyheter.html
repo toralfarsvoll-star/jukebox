@@ -56,8 +56,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </main>
 <script>
 const MINUTE=60e3,HOUR=60*MINUTE,DAY=24*HOUR;
-/* Fylles av .github/workflows/politiloggen.yml */
-const POLICE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox/nyheter/politiloggen.json';
+/* Den ferskeste av disse vises. PC-en hjemme (pc/politiloggen.py) sender nye saker med en gang. Adressen hos
+   api.github.com gir dem uten forsinkelse, men tåler bare 60 spørsmål i timen, så raw er reserve.
+   Er PC-en av, brukes filen fra .github/workflows/politiloggen.yml. */
+const POLICE_URLS=['https://api.github.com/repos/toralfarsvoll-star/jukebox-data/contents/politiloggen.json?ref=politilogg',
+  'https://raw.githubusercontent.com/toralfarsvoll-star/jukebox-data/politilogg/politiloggen.json',
+  'https://raw.githubusercontent.com/toralfarsvoll-star/jukebox/nyheter/politiloggen.json'];
 /* Lokalt slår sammen sakene fra NRK Rogaland og de korte meldingene i «Nyheter fra Rogaland». */
 const LOCAL_URLS=['https://www.nrk.no/rogaland.rss','https://www.nrk.no/rogaland/nyheter-fra-rogaland-1.16603632.rss'];
 const TOP_URLS=['https://www.nrk.no/toppsaker.rss'];
@@ -98,9 +102,13 @@ function card(id,title,rows,body,link,label){
 
 /* ---- Politiloggen ---- */
 async function loadPolice(){
-  const r=await fetch(POLICE_URL,{cache:'no-cache'});
-  if(!r.ok)throw 0;
-  const {updated,threads}=await r.json(),now=Date.now(),age=now-Date.parse(updated);
+  const found=(await Promise.allSettled(POLICE_URLS.map(async url=>{
+    const r=await fetch(url,{cache:'no-cache',headers:{Accept:'application/vnd.github.raw+json'}});
+    if(!r.ok)throw 0;
+    return r.json();
+  }))).filter(p=>p.status==='fulfilled').map(p=>p.value).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
+  if(!found.length)throw 0;
+  const {updated,threads}=found[0],now=Date.now(),age=now-Date.parse(updated);
   /* Listen gjelder ett døgn. Er den eldre enn det, er den ikke nyheter lenger. */
   if(age>DAY)throw 0;
   const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn));
@@ -137,11 +145,13 @@ async function loadNrk(id,urls,newestFirst){
 }
 
 /* Hver del kan feile for seg. Det som alt vises, blir stående med klokkeslettet det ble hentet. */
-const load=()=>{for(const [id,get] of [['police',loadPolice],['local',()=>loadNrk('local',LOCAL_URLS,true)],['top',()=>loadNrk('top',TOP_URLS,false)]])
-  get().catch(()=>{if(!$(id).children.length)$(id+'-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'})};
-load();
-setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+const PARTS={police:loadPolice,local:()=>loadNrk('local',LOCAL_URLS,true),top:()=>loadNrk('top',TOP_URLS,false)};
+const load=ids=>{for(const id of ids)
+  PARTS[id]().catch(()=>{if(!$(id).children.length)$(id+'-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'})};
+const every=(minutes,ids)=>setInterval(()=>{if(!document.hidden)load(ids)},minutes*MINUTE);
+load(Object.keys(PARTS));
+every(2,['police']);every(5,['local','top']);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(Object.keys(PARTS))});
 </script>
 </body>
 </html>
