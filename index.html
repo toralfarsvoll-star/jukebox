@@ -208,7 +208,8 @@ const dayNumber=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
 function showWaste(){
   const box=$('waste'),now=new Date(),today=dayNumber(now);
   box.className='';
-  if(!waste)return box.replaceChildren();
+  /* Linjen står der alltid, også på en enhet som ikke har fått datoene. */
+  if(!waste)return box.replaceChildren('Neste tømming: åpne lenken med tømmedatoer på denne enheten');
   const all=waste.split('-').filter(Boolean).map(w=>({date:new Date(2000+ +w.slice(0,2),w.slice(2,4)-1,+w.slice(4,6)),types:[...w.slice(6)].map(c=>WASTE[c])}));
   const left=w=>dayNumber(w.date)-today,next=all.find(w=>left(w)>=0);
   if(!next)return box.replaceChildren('Tømmekalenderen er gått ut og må fornyes');
@@ -217,7 +218,7 @@ function showWaste(){
   /* Fra kl. 15 dagen før er det på tide å sette ut dunkene. */
   if(days===0||days===1&&now.getHours()>=15)box.className='soon';
   const when=days===0?'i dag':days===1?'i morgen':next.date.toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long'});
-  box.replaceChildren('Tømmes ',el('b',when),': '+what);
+  box.replaceChildren(days<2?'Tømmes ':'Neste tømming ',el('b',when),': '+what);
   if(left(all[all.length-1])<14)box.append(el('small','Tømmekalenderen må snart fornyes'));
 }
 /* Prisen Tibber viser nå, og det strømmen faktisk koster med Norgespris og nettleie. Nettbrettet kobles til Tibber på strømsiden. Uten det vises ingenting. */
