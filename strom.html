@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<!-- Siden har tilgang til Tibber-nøkkelen, så den får bare snakke med Tibber. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src https://api.tibber.com wss://*.tibber.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="robots" content="noindex">
+<title>Strøm</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
+header,main,footer{max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{font-size:18px;font-weight:600}
+[hidden]{display:none!important}
+section,.card{border-radius:16px;background:#26202bd9;padding:14px 20px}
+section{margin-top:16px}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card span,.card small{display:block}
+.card span,.soft{color:#ae9ca7}
+.card b{display:block;font-size:40px;font-weight:600;line-height:1.2}
+.card small{font-size:15px;color:#ae9ca7}
+#best{color:#a3bfa6}
+section svg{display:block;width:100%;height:210px;margin-top:8px;overflow:visible}
+section text{font-size:14px;fill:#ae9ca7;text-anchor:middle}
+section .strong{font-weight:600;fill:#e2d4d0}
+#setup{max-width:640px;margin:0 auto}
+#setup ol{margin:10px 0 14px 22px}
+#setup li{margin-bottom:6px}
+#setup form{display:flex;flex-wrap:wrap;gap:10px}
+#setup a{color:#e2d4d0}
+input{flex:1 1 240px;height:52px;padding:0 16px;border:1px solid #6b5b70;border-radius:12px;background:#1a151e;color:#e2d4d0;font:inherit}
+button{min-height:48px;padding:0 22px;border:0;border-radius:26px;background:#4a3c50;color:#e2d4d0;font:500 17px system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.5}
+#message{margin-top:10px}#message:empty{display:none}
+#note{margin-top:10px;font-size:14px;color:#ae9ca7}
+footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;font-size:14px;color:#ae9ca7}
+footer p{flex:1 1 300px}
+footer button{background:#352b3a;font-size:15px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+@media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px 14px}.card:first-child{grid-column:1/-1}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Strøm</h1>
+</header>
+<main>
+<section id="setup" hidden>
+<h2>Koble til Tibber</h2>
+<ol>
+<li>Åpne <a href="https://developer.tibber.com/settings/access-token" target="_blank" rel="noopener">Tibbers nøkkelside</a> på denne enheten og logg inn.</li>
+<li>Lag en nøkkel («access token») og kopier den.</li>
+<li>Lim den inn her.</li>
+</ol>
+<form id="form"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nøkkel fra Tibber" required><button id="save">Koble til</button></form>
+<p id="message" role="alert"></p>
+<p id="note">Nøkkelen lagres bare i nettleseren på denne enheten. Den gir tilgang til strømforbruket og boligen din, så ikke del den. Du kan slette den hos Tibber når som helst.</p>
+</section>
+<div id="content" hidden>
+<div id="cards">
+<div class="card"><span>Bruker nå</span><b id="power">–</b><small id="power-note">Kobler til …</small></div>
+<div class="card"><span>Brukt i dag</span><b id="today">–</b><small id="today-cost"></small></div>
+<div class="card"><span>Pris nå</span><b id="price">–</b><small id="price-note"></small></div>
+</div>
+<section><h2>Pris per time</h2><p id="best"></p><p class="soft" id="chart-note"></p><svg id="chart" role="img"></svg></section>
+<section><h2>Siste sju dager</h2><p class="soft" id="days-note">Henter …</p><svg id="days" role="img"></svg></section>
+</div>
+</main>
+<footer id="footer" hidden><p>Tall fra Tibber. Pris og kostnad er uten nettleie, strømstøtte og Norgespris.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
+<script src="tibber.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const number=(n,d=0)=>n.toLocaleString('nb-NO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const text=(x,y,t,c='')=>'<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" class="'+c+'">'+t+'</text>';
+const bar=(x,y,w,h,fill)=>'<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(2,h).toFixed(1)+'" rx="3" fill="'+fill+'"/>';
+const canvas=id=>{const svg=$(id),width=svg.clientWidth;svg.setAttribute('viewBox','0 0 '+width+' 210');return [svg,width]};
+
+function showPrices(){
+  const all=tibber.prices(),now=tibber.current(),best=tibber.cheapest();
+  $('price').textContent=now?tibber.ore(now.price):'–';
+  $('price-note').textContent=now?'per kWh, til kl. '+tibber.hour(now.time+tibber.HOUR):'Fikk ikke hentet prisen';
+  $('best').textContent=best?'Billigst '+tibber.when(best):'';
+  $('chart-note').textContent=!all.length?'Prisene er ikke hentet ennå.':now&&!best?'Liten forskjell på timene framover.':'';
+  /* Når prisene for i morgen er kommet, er det bare tiden framover som er nyttig. */
+  const midnight=new Date().setHours(24,0,0,0),next=all.some(p=>p.time>=midnight);
+  const shown=next&&now?all.filter(p=>p.time>=now.time):all;
+  const [svg,width]=canvas('chart');
+  if(!shown.length)return svg.replaceChildren();
+  const values=shown.map(p=>p.price),high=Math.max(10,...values),low=Math.min(0,...values);
+  const slot=width/shown.length,y=v=>24+(high-v)/(high-low)*150,step=slot<14?6:slot<30?3:2;
+  let marks='';
+  shown.forEach((p,i)=>{
+    const cheap=best&&p.time>=best.from&&p.time<best.to,isNow=now&&p.time===now.time;
+    marks+=bar(i*slot+1,Math.min(y(p.price),y(0)),slot-2,Math.abs(y(p.price)-y(0)),isNow?'#c99a80':cheap?'#8fae95':'#6f667f');
+    if(new Date(p.time).getHours()%step===0&&!(isNow||i===1&&now&&shown[0].time===now.time))marks+=text((i+.5)*slot,196,tibber.hour(p.time));
+    if(isNow)marks+=text(Math.max(12,(i+.5)*slot),196,'Nå','strong');
+    if(p.time===midnight&&i)marks+='<path d="M'+(i*slot).toFixed(1)+' 8V178" stroke="#e2d4d0" stroke-opacity=".3"/>'+'<text x="'+(i*slot+6).toFixed(1)+'" y="16" style="text-anchor:start">I morgen</text>';
+  });
+  /* Tall på dyreste og billigste time, så høyden kan leses. */
+  for(const v of new Set([Math.max(...values),Math.min(...values)])){const i=values.indexOf(v);marks+=text(Math.min(width-14,Math.max(14,(i+.5)*slot)),Math.min(y(v),y(0))-6,Math.round(v),'strong')}
+  svg.innerHTML=marks;
+  svg.setAttribute('aria-label','Pris per time, fra '+tibber.ore(Math.min(...values))+' til '+tibber.ore(Math.max(...values)));
+}
+
+let days=null,daysLoaded=0;
+function showDays(){
+  if(!days)return;
+  const known=days.filter(d=>d.consumption!=null),[svg,width]=canvas('days');
+  if(!known.length){$('days-note').textContent='Tibber har ingen tall for de siste dagene ennå.';return svg.replaceChildren()}
+  const cost=known.reduce((a,d)=>a+(d.cost||0),0);
+  $('days-note').textContent=number(known.reduce((a,d)=>a+d.consumption,0))+' kWh, '+number(cost)+' kr til sammen'+(known.length<days.length?' (noen dager mangler)':'');
+  const most=Math.max(1,...known.map(d=>d.consumption)),slot=width/days.length;
+  svg.innerHTML=days.map((d,i)=>{
+    const x=(i+.5)*slot,name=new Date(d.from).toLocaleDateString('nb-NO',{weekday:'short'}).replace('.','');
+    if(d.consumption==null)return text(x,150,'mangler')+text(x,180,name);
+    const h=120*d.consumption/most;
+    return bar(x-Math.min(36,slot*.35),160-h,Math.min(72,slot*.7),h,'#6f667f')+text(x,152-h,number(d.consumption)+(slot<60?'':' kWh'),'strong')+text(x,180,name)+(d.cost==null?'':text(x,199,number(d.cost)+' kr'));
+  }).join('');
+  svg.setAttribute('aria-label','Forbruk per dag de siste sju dagene');
+}
+async function loadDays(){
+  if(days&&Date.now()-daysLoaded<60*60e3)return;
+  const {viewer}=await tibber.ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:DAILY,last:7){nodes{from cost consumption}}}}}',{home:tibber.account().home});
+  days=viewer.home.consumption.nodes;daysLoaded=Date.now();
+}
+
+/* Sanntid fra Pulse. Forbindelsen er bare åpen mens siden vises, og ventetiden øker når den ikke får svar. */
+let socket=null,retry=null,silence=null,failures=0,run=0;
+function stopLive(){
+  run++;clearTimeout(retry);clearTimeout(silence);
+  if(socket){socket.onclose=socket.onmessage=null;socket.close();socket=null}
+}
+function lostLive(mine){
+  if(mine!==run)return;
+  stopLive();
+  $('power').textContent='–';$('power-note').textContent='Ingen kontakt med Pulse nå, prøver igjen';
+  retry=setTimeout(startLive,Math.min(600e3,5e3*2**failures++)*(1+Math.random()/2));
+}
+async function startLive(){
+  stopLive();
+  const {token,home,live}=tibber.account(),mine=run;
+  if(!live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse';return}
+  try{
+    const {viewer}=await tibber.ask('{viewer{websocketSubscriptionUrl}}');
+    if(mine!==run)return;
+    const ws=socket=new WebSocket(viewer.websocketSubscriptionUrl,'graphql-transport-ws');
+    const alive=()=>{clearTimeout(silence);silence=setTimeout(()=>lostLive(mine),60e3)};
+    alive();
+    ws.onopen=()=>ws.send(JSON.stringify({type:'connection_init',payload:{token}}));
+    ws.onclose=()=>lostLive(mine);
+    ws.onmessage=e=>{
+      const m=JSON.parse(e.data);
+      if(m.type==='connection_ack')ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:'subscription($home:ID!){liveMeasurement(homeId:$home){timestamp power accumulatedConsumption accumulatedCost}}',variables:{home}}}));
+      else if(m.type==='ping')ws.send('{"type":"pong"}');
+      else if(m.type==='error'||m.type==='complete')lostLive(mine);
+      else if(m.type==='next'&&m.payload.data&&m.payload.data.liveMeasurement){
+        const d=m.payload.data.liveMeasurement;
+        alive();failures=0;
+        $('power').textContent=d.power<1000?number(d.power)+' W':number(d.power/1000,1)+' kW';
+        $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
+        $('today').textContent=number(d.accumulatedConsumption,1)+' kWh';
+        $('today-cost').textContent=d.accumulatedCost==null?'':number(d.accumulatedCost,2)+' kr';
+      }
+    };
+  }catch(e){e.badKey?rejected():lostLive(mine)}
+}
+
+function rejected(){
+  stopLive();tibber.disconnect();show();
+  $('message').textContent='Tibber godtar ikke nøkkelen lenger. Lag en ny og lim den inn.';
+}
+function load(){
+  if(!tibber.account())return;
+  tibber.loadPrices().then(showPrices).catch(e=>e.badKey?rejected():showPrices());
+  loadDays().then(showDays).catch(e=>{if(e.badKey)rejected();else if(!days)$('days-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
+}
+function show(){
+  const on=!!tibber.account();
+  $('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
+  if(on)showPrices();
+}
+function start(){show();if(tibber.account()){load();startLive()}}
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  $('save').disabled=true;$('message').textContent='';
+  try{await tibber.connect($('key').value.trim());$('key').value='';start()}
+  catch(err){$('message').textContent=err.badKey?'Tibber godtok ikke nøkkelen. Sjekk at hele ble kopiert.':err.noHome?'Nøkkelen virker, men kontoen har ingen bolig med strømavtale.':'Fikk ikke kontakt med Tibber. Prøv igjen om litt.'}
+  $('save').disabled=false;
+};
+$('leave').onclick=()=>{
+  if(!confirm('Slette Tibber-nøkkelen fra denne enheten?'))return;
+  /* Last siden på nytt, så ingen tall blir igjen. */
+  stopLive();tibber.disconnect();location.reload();
+};
+start();
+addEventListener('resize',()=>{if(tibber.account()){showPrices();showDays()}});
+document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)stopLive();else{failures=0;showPrices();load();startLive()}});
+setInterval(()=>{if(!document.hidden&&tibber.account()){showPrices();load()}},60e3);
+</script>
+</body>
+</html>
