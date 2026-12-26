@@ -43,6 +43,13 @@ body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif
 #temps span,#temps small{display:block;font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #temps b{display:block;font-weight:600;font-size:36px;line-height:1.15}
 #temps small{font-size:14px;font-weight:400;color:#aeb5b3}
+/* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
+#waste{align-self:center;margin:14px 16px 0;padding:8px 20px;border-radius:16px;font-size:18px;line-height:1.35;text-align:center;color:#aeb5b3;pointer-events:none}
+#waste:empty{display:none}
+#waste b{font-weight:600;color:#eceae4}
+#waste.soon{background:#d9b679;color:#23282a;font-size:24px}
+#waste.soon b{color:inherit}
+#waste small{display:block;font-size:14px}
 #forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:16px;background:#2c3234;pointer-events:none}
 #forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;font-size:18px;font-weight:500;line-height:1.3}
 #forecast h2 small{font-size:11px;font-weight:400;color:#aeb5b3}
@@ -61,6 +68,7 @@ body{min-height:100%;display:flex;color:#eceae4;font-family:system-ui,sans-serif
 <body>
 <div id="home">
 <div id="temps"></div>
+<div id="waste" role="status"></div>
 <div id="forecast"></div>
 <main id="pages"></main>
 </div>
@@ -177,7 +185,34 @@ function showForecast(){
   const winds=hours.map(h=>h.wind),total=rain.reduce((a,b)=>a+b,0);
   svg.setAttribute('aria-label','Temperatur '+degrees(low,0)+' til '+degrees(high,0)+', nedbør '+total.toLocaleString('nb-NO',{maximumFractionDigits:1})+' mm, vind '+Math.round(Math.min(...winds))+' til '+Math.round(Math.max(...winds))+' meter per sekund');
 }
-const showTemps=()=>{showInside();showForecast()};
+/* Søppeltømming. Kommunen lar ikke nettleseren hente kalenderen selv, så nettbrettet får datoene via en lenke
+   (#avfall=ÅÅMMDD+bokstaver, med bindestrek mellom) og lagrer dem. Skriv aldri inn adresse eller datoer her, siden denne filen er offentlig. */
+const WASTE={R:'Restavfall',P:'Papp og papir',M:'Matavfall',H:'Hageavfall',J:'Juletre'};
+let waste=store.get('waste');
+function takeWaste(){
+  const m=location.hash.match(/^#avfall=((?:\d{6}[RPMHJ]+-?)+)$/);
+  if(!m)return;
+  store.set('waste',waste=m[1]);
+  history.replaceState(null,'',location.pathname);
+  hint('Tømmekalenderen er lagret');
+}
+const dayNumber=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
+function showWaste(){
+  const box=$('waste'),now=new Date(),today=dayNumber(now);
+  box.className='';
+  if(!waste)return box.replaceChildren();
+  const all=waste.split('-').filter(Boolean).map(w=>({date:new Date(2000+ +w.slice(0,2),w.slice(2,4)-1,+w.slice(4,6)),types:[...w.slice(6)].map(c=>WASTE[c])}));
+  const left=w=>dayNumber(w.date)-today,next=all.find(w=>left(w)>=0);
+  if(!next)return box.replaceChildren('Tømmekalenderen er gått ut og må fornyes');
+  const days=left(next),types=next.types.map((t,i)=>i?t.toLowerCase():t),last=types.pop();
+  const what=types.length?types.join(', ')+' og '+last:last;
+  /* Fra kl. 15 dagen før er det på tide å sette ut dunkene. */
+  if(days===0||days===1&&now.getHours()>=15)box.className='soon';
+  const when=days===0?'i dag':days===1?'i morgen':next.date.toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long'});
+  box.replaceChildren('Tømmes ',el('b',when),': '+what);
+  if(left(all[all.length-1])<14)box.append(el('small','Tømmekalenderen må snart fornyes'));
+}
+const showTemps=()=>{showInside();showWaste();showForecast()};
 async function loadInside(){
   const key=store.get('temp_key');
   if(!key)return;
@@ -207,9 +242,9 @@ async function loadOutside(){
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
 const loadTemps=()=>{for(const load of [loadInside,loadOutside])load().catch(()=>{}).then(showTemps)};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
-takeLink();showTemps();loadTemps();
+takeLink();takeWaste();showTemps();loadTemps();
 addEventListener('resize',showTemps);
-addEventListener('hashchange',()=>{takeLink();loadTemps()});
+addEventListener('hashchange',()=>{takeLink();takeWaste();loadTemps()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTemps()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 </script>
