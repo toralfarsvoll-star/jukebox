@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="robots" content="noindex">
+<title>Kilder</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.5 system-ui,sans-serif}
+header,main{max-width:720px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{font-size:19px;font-weight:600}
+section{padding:14px 0;border-top:1px solid #352b3a}
+p{color:#ae9ca7}
+p a{color:#e2d4d0;text-underline-offset:3px}
+a:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Kilder</h1>
+</header>
+<!-- Lisensene krever at dette står. Bruker en side en ny kilde, legges den til her. -->
+<main>
+<section><h2>Vær</h2><p>Data fra <a href="https://www.met.no/">Meteorologisk institutt</a> (MET Norway), under <a href="https://creativecommons.org/licenses/by/4.0/deed.no">CC BY 4.0</a>. Varselet er forkortet og tegnet om her.</p></section>
+<section><h2>Trafikk, stengte veier og kamera</h2><p>Data fra <a href="https://www.vegvesen.no/">Statens vegvesen</a>, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket.</p></section>
+<section><h2>Hele ruten og trafikkart</h2><p>© <a href="https://www.tomtom.com/">TomTom</a>. Kartet vises med <a href="https://leafletjs.com/">Leaflet</a>, under <a href="leaflet-LICENSE.txt">BSD-lisens</a>.</p></section>
+<section><h2>Politilogg</h2><p>Meldinger fra <a href="https://www.politiet.no/politiloggen">Politiet</a>, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>.</p></section>
+<section><h2>Nyheter</h2><p>Overskrifter og ingresser fra <a href="https://www.nrk.no/">NRK</a>.</p></section>
+<section><h2>Radio</h2><p>Direktesendingene kommer fra <a href="https://lyd.nrk.no/">NRK</a>, <a href="https://www.hvordanlytte.no/">Bauer Media</a> og <a href="https://radio102.no/">Radio 102</a>.</p></section>
+<section><h2>Musikk og jukebox</h2><p>Sanger, omslag og spillelister fra <a href="https://open.spotify.com/">Spotify</a>.</p></section>
+<section><h2>Strøm</h2><p>Priser og forbruk fra <a href="https://tibber.com/no">Tibber</a>. Nettleie fra <a href="https://www.l-nett.no/nettleie/priser-og-vilkar-privat">Lnett</a>.</p></section>
+<section><h2>Søppeltømming</h2><p>Datoer fra <a href="https://www.stavanger.kommune.no/renovasjon-og-miljo/tommekalender/">Stavanger kommune</a>.</p></section>
+</main>
+</body>
+</html>
