@@ -168,24 +168,15 @@ function showForecast(){
   const winds=hours.map(h=>h.wind),total=rain.reduce((a,b)=>a+b,0);
   svg.setAttribute('aria-label','Temperatur '+degrees(low,0)+' til '+degrees(high,0)+', nedbør '+total.toLocaleString('nb-NO',{maximumFractionDigits:1})+' mm, vind '+Math.round(Math.min(...winds))+' til '+Math.round(Math.max(...winds))+' meter per sekund');
 }
-/* Søppeltømming. Kommunen lar ikke nettleseren hente kalenderen selv, så nettbrettet får datoene via en lenke
-   (#avfall=ÅÅMMDD+bokstaver, med bindestrek mellom) og lagrer dem. Skriv aldri inn adresse eller datoer her, siden denne filen er offentlig. */
+/* Søppeltømming. Kommunen lar ikke nettleseren hente kalenderen selv, så datoene står her: ÅÅMMDD+bokstaver, med bindestrek mellom.
+   Fornyes når kommunen legger ut neste halvår. Skriv aldri inn adressen, siden denne filen er offentlig. */
+const WASTE_DAYS='261229HM-270105R-270112HMJ-270119RP-270126HMJ-270202R-270209HM-270216RP-270223HM-270302R-270309HM-270316RP-270322HM-270330R-270406HM-270413RP-270420HM-270427R-270504HM-270511RP-270518HM-270525R-270601HM-270608RP-270615HM-270622R';
 const WASTE={R:'Restavfall',P:'Papp og papir',M:'Matavfall',H:'Hageavfall',J:'Juletre'};
-let waste=store.get('waste');
-function takeWaste(){
-  const m=location.hash.match(/^#avfall=((?:\d{6}[RPMHJ]+-?)+)$/);
-  if(!m)return;
-  store.set('waste',waste=m[1]);
-  history.replaceState(null,'',location.pathname);
-  hint('Tømmekalenderen er lagret');
-}
 const dayNumber=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
 function showWaste(){
   const box=$('waste'),now=new Date(),today=dayNumber(now);
   box.className='';
-  /* Linjen står der alltid, også på en enhet som ikke har fått datoene. */
-  if(!waste)return box.replaceChildren('Neste tømming: åpne lenken med tømmedatoer på denne enheten');
-  const all=waste.split('-').filter(Boolean).map(w=>({date:new Date(2000+ +w.slice(0,2),w.slice(2,4)-1,+w.slice(4,6)),types:[...w.slice(6)].map(c=>WASTE[c])}));
+  const all=WASTE_DAYS.split('-').map(w=>({date:new Date(2000+ +w.slice(0,2),w.slice(2,4)-1,+w.slice(4,6)),types:[...w.slice(6)].map(c=>WASTE[c])}));
   const left=w=>dayNumber(w.date)-today,next=all.find(w=>left(w)>=0);
   if(!next)return box.replaceChildren('Tømmekalenderen er gått ut og må fornyes');
   const days=left(next),types=next.types.map((t,i)=>i?t.toLowerCase():t),last=types.pop();
@@ -252,10 +243,10 @@ function readForecast(place,expires,body){
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
 const loadTemps=()=>{for(const load of [loadInside,loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
-takeLink();takeWaste();showTemps();loadTemps();
+takeLink();showTemps();loadTemps();
 if(!document.hidden)usage.start();
 addEventListener('resize',showTemps);
-addEventListener('hashchange',()=>{takeLink();takeWaste();loadTemps()});
+addEventListener('hashchange',()=>{takeLink();loadTemps()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadTemps();usage.start()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 </script>
