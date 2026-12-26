@@ -11,7 +11,6 @@
 <title>Torrents</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-[hidden]{display:none!important}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
 header{display:flex;align-items:center;gap:16px;width:100%;max-width:1100px;margin:0 auto}
 header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
@@ -26,17 +25,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 #apps b{font-size:26px;font-weight:600;line-height:1.3}
 #apps span,.note{color:#ae9ca7}
 .note{font-size:15px;text-align:center}
-form{display:grid;gap:12px;width:min(440px,100%)}
-label{font-size:20px;font-weight:600}
-input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radius:14px;background:#26202b;color:#e2d4d0;font:400 18px system-ui,sans-serif}
-button{height:48px;padding:0 24px;border:0;border-radius:24px;background:#e2d4d0;color:#1a151e;font:500 17px system-ui,sans-serif;cursor:pointer}
-#change{background:none;color:#ae9ca7;text-decoration:underline;text-underline-offset:3px}
-#ready{display:grid;justify-items:center}
-#setup{order:-1}
 #missing:empty{display:none}
-#error{color:#e5a99b}
-#error:empty{display:none}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+a:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
 @media(max-width:600px){#apps{gap:12px}#apps a{width:calc(50% - 6px);padding:18px 8px}#apps b{font-size:21px}#apps span{font-size:15px}#apps svg{width:56px;height:56px;margin-bottom:8px}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
@@ -59,53 +49,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <a id="rustdesk" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M12 16.5V20M8 20h8M9.7 12.5l4.6-4.6M10.8 7.9h3.5v3.5"/></svg><b>RustDesk</b><span>Fjernstyring</span></a>
 </div>
 <p id="missing" class="note" role="status"></p>
-<div id="ready" hidden><p class="note">Alt unntatt RustDesk virker bare på hjemmenettet, når PC-en er på.</p><button type="button" id="change">Endre adresse</button></div>
-<form id="setup" hidden>
-<label for="host">Adressen til PC-en hjemme</label>
-<input id="host" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.x.x" aria-describedby="error help">
-<p id="error" role="alert"></p>
-<button>Lagre</button>
-<p class="note" id="help">Lagres bare på denne enheten.</p>
-</form>
+<p class="note">Alt unntatt RustDesk virker bare på hjemmenettet, når PC-en er på.</p>
 </main>
 <script>
-/* Adressen til PC-en lagres på enheten, enten fra skjemaet eller via en lenke (#pc=adresse).
-   Skriv den aldri inn her, siden denne filen er offentlig. Portene er programmenes standardporter.
+/* Adressen til PC-en på hjemmenettet. Den kan bare nås hjemmefra. Portene er programmenes standardporter.
    Felles (8766) er en mappe som PC-en viser med «python3 -m http.server», bare for lesing. */
-const KEY='media_host';
+const PC='192.168.50.146';
 const $=id=>document.getElementById(id);
-const store={get:()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY,v)}catch(e){}}};
-/* Bare adresser på hjemmenettet godtas, så en fremmed lenke ikke kan sende knappene et annet sted. */
-function homeHost(text){
-  let host;
-  try{host=new URL(/^https?:\/\//i.test(text.trim())?text.trim():'http://'+text.trim()).hostname}catch(e){return null}
-  const ip=/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
-  return host!=='localhost'&&(ip.test(host)||/^[a-z0-9-]+(\.local)?$/.test(host))?host:null;
-}
-let host=homeHost(store.get()||'');
-function show(edit){
-  const setup=edit||!host;
-  $('setup').hidden=!setup;$('ready').hidden=setup;
-  for(const a of document.querySelectorAll('[data-port]'))a.hidden=setup;
-  if(setup){$('host').value=host||'';$('error').textContent='';return}
-  for(const a of document.querySelectorAll('[data-port]'))a.href='http://'+host+':'+a.dataset.port+'/'+(a.dataset.path||'');
-}
-function save(text){
-  const found=homeHost(text);
-  if(found){host=found;store.set(found);show()}
-  return found;
-}
-function takeLink(){
-  if(!location.hash.startsWith('#pc='))return;
-  const text=location.hash.slice(4);
-  history.replaceState(null,'',location.pathname);
-  save(text);
-}
-$('setup').onsubmit=e=>{
-  e.preventDefault();
-  if(!save($('host').value))$('error').textContent='Skriv PC-ens adresse på hjemmenettet, for eksempel 192.168.x.x. «localhost» virker bare på PC-en selv.';
-};
-/* RustDesk er en app, ikke en side på PC-en, så den trenger ingen adresse. Lenken åpner bare appen og kobler ikke til noe.
+for(const a of document.querySelectorAll('[data-port]'))a.href='http://'+PC+':'+a.dataset.port+'/'+(a.dataset.path||'');
+/* RustDesk er en app, ikke en side på PC-en, så den bruker ikke adressen over. Lenken åpner bare appen og kobler ikke til noe.
    Skriv aldri inn ID, passord eller server her. Nettbrett kan utgi seg for å være en PC, derfor sjekkes også berøringsskjerm.
    Mangler appen på Android, sender Chrome oss tilbake hit med NO_APP. */
 const NO_APP='#uten-rustdesk';
@@ -116,9 +68,8 @@ function noApp(){
   history.replaceState(null,'',location.pathname);
   $('missing').textContent='Fant ikke RustDesk på denne enheten.';
 }
-$('change').onclick=()=>{show(true);$('host').focus()};
-addEventListener('hashchange',()=>{takeLink();noApp()});
-show();takeLink();noApp();
+addEventListener('hashchange',noApp);
+noApp();
 </script>
 </body>
 </html>
