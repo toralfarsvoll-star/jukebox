@@ -19,58 +19,115 @@ if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+loc
 html{height:100%;background:#0b1f5c}
 body{min-height:100%;display:flex;color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-ui,sans-serif;touch-action:manipulation;
 background:url(landskap.svg) bottom/max(100%,900px) auto no-repeat fixed,radial-gradient(70% 34% at 25% 14%,#2dffc4b0,#2dffc400) fixed,radial-gradient(60% 30% at 80% 22%,#ff5fd290,#ff5fd200) fixed,linear-gradient(#0d1550,#2b2f93 30%,#5b4fc0 52%,#d583cf 74%,#ffc4d6) fixed}
-#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px;padding:72px 24px}
-.page{display:flex;flex-direction:column;align-items:center;gap:30px;color:#fff;text-decoration:none;font-weight:900;font-size:clamp(34px,8vmin,64px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #1c2a7a,0 0 22px #7fe9ff}
-.page img{display:block;width:min(58vmin,440px);height:min(58vmin,440px);border-radius:50%;box-shadow:0 0 0 10px #fff,0 0 0 18px #7fe9ff,0 0 60px #7fe9ff,0 18px 44px #0b1f5caa;transition:transform .15s;pointer-events:none}
+#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px 64px;padding:72px 24px}
+.page{display:flex;flex-direction:column;align-items:center;gap:26px;color:#fff;text-decoration:none;font-weight:900;font-size:clamp(26px,6vmin,48px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #1c2a7a,0 0 22px #7fe9ff}
+.page img{display:block;border-radius:50%;box-shadow:0 0 0 10px #fff,0 0 0 18px #7fe9ff,0 0 60px #7fe9ff,0 18px 44px #0b1f5caa;transition:transform .15s;pointer-events:none}
 .page:active img{transform:scale(.95)}
-.page:not(:only-child) img{width:min(40vmin,320px);height:min(40vmin,320px)}
-#adults{position:fixed;top:0;right:0;display:flex}
-.adult{position:relative;width:64px;height:64px;padding:20px;background:none;border:0;color:#fff;opacity:.4;touch-action:none}
-.adult svg{display:block;width:24px;height:24px;pointer-events:none}
-.adult .icon{fill:currentColor}
-.adult .ring{position:absolute;inset:8px;width:48px;height:48px;transform:rotate(-90deg);fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:100;stroke-dashoffset:100}
-.adult.holding{opacity:1}
-.adult.holding .ring{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
+.page img{width:min(38vmin,300px);height:min(38vmin,300px)}
 #hint{position:fixed;top:64px;right:12px;font:600 14px system-ui,sans-serif;padding:8px 12px;border-radius:12px;background:#14226ce0;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
+#home{flex:1;display:flex;flex-direction:column}
+#temps{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:24px 16px 0;pointer-events:none}
+#temps:empty{display:none}
+#temps:not(:empty)+#pages{padding-top:32px}
+.temp{min-width:132px;max-width:240px;padding:10px 20px 12px;border-radius:26px;background:#14226cb0;box-shadow:0 0 0 2px #7fe9ff80;text-align:center}
+.temp.out{background:#1a6f9ec0;box-shadow:0 0 0 2px #fff}
+.temp span,.temp small{display:block;font:600 16px/1.3 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.temp b{display:block;font-weight:900;font-size:40px;line-height:1.15}
+.temp small{font-size:14px;opacity:.85}
+#credit{position:fixed;left:10px;bottom:6px;font:11px system-ui,sans-serif;color:#14226c;pointer-events:none}
 </style>
 </head>
 <body>
+<div id="home">
+<div id="temps"></div>
 <main id="pages"></main>
-<div id="adults"></div>
+</div>
 <div id="hint" role="status"></div>
+<div id="credit"></div>
 <script>
-/* Nye sider legges til her. CHILD blir store knapper. ADULT blir små ikoner som må holdes inne i ett sekund. */
-const CHILD=[
-  {name:'Jukebox',href:'jukebox.html',image:'plate.svg'}
+/* Nye sider legges til her. Alle får en like stor knapp. */
+const PAGES=[
+  {name:'Jukebox',href:'jukebox.html',image:'plate.svg'},
+  {name:'Radio',href:'radio.html',image:'radio.svg'},
+  {name:'Musikk',href:'spotify.html',image:'musikk.svg'}
 ];
-const ADULT=[
-  {name:'Radio',href:'radio.html',icon:'M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z'},
-  {name:'Musikk',href:'spotify.html',icon:'M12 3v10.6A4 4 0 1 0 14 17V7h4V3z'}
-];
-const HOLD_MS=1000,$=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);
 
-for(const p of CHILD){
+for(const p of PAGES){
   const a=document.createElement('a'),img=document.createElement('img'),t=document.createElement('span');
   a.className='page';a.href=p.href;a.draggable=false;img.src=p.image;img.alt='';t.textContent=p.name;
   a.append(img,t);$('pages').append(a);
 }
 let hintTimer;
 const hint=t=>{$('hint').textContent=t;$('hint').classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').classList.remove('show'),1500)};
-for(const p of ADULT){
-  const b=document.createElement('button');let timer;
-  b.className='adult';b.setAttribute('aria-label',p.name+' (hold inne)');
-  b.innerHTML='<svg class="icon" viewBox="0 0 24 24"><path d="'+p.icon+'"/></svg><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9"/></svg>';
-  const go=()=>location.href=p.href;
-  const release=()=>{clearTimeout(timer);b.classList.remove('holding')};
-  b.onpointerdown=()=>{b.classList.add('holding');timer=setTimeout(go,HOLD_MS)};
-  b.onpointerup=()=>{release();hint('Hold inne for '+p.name)};
-  b.onpointerleave=b.onpointercancel=release;
-  b.onclick=e=>{if(e.detail===0)go()};
-  $('adults').append(b);
-}
-addEventListener('pageshow',()=>document.querySelectorAll('.holding').forEach(b=>b.classList.remove('holding')));
 document.oncontextmenu=e=>e.preventDefault();
+
+/* Temperatur inne og ute. Nettbrettet får nøkkel og sted én gang, via en lenke (#temp=nøkkel&sted=bredde,lengde),
+   og lagrer dem i nettleseren. Uten dem vises ingenting. Skriv dem aldri inn her, siden denne filen er offentlig.
+   Inne: en PC legger målingene kryptert på GitHub. Ute: varsel fra MET Norway, også når PC-en er av. */
+const INSIDE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox-data/main/temp.json';
+const OUTSIDE_URL='https://api.met.no/weatherapi/locationforecast/2.0/compact';
+const MINUTE=60e3,LATE=40*MINUTE,GONE=180*MINUTE;
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let inside=null,outside=null;
+function takeLink(){
+  const m=location.hash.match(/^#temp=([\w-]{43})&sted=(-?\d+\.?\d*),(-?\d+\.?\d*)$/);
+  if(!m)return;
+  store.set('temp_key',m[1]);store.set('temp_place',m[2]+','+m[3]);
+  history.replaceState(null,'',location.pathname);
+  hint('Temperaturen er koblet til');
+}
+function card(name,degrees,note,className){
+  const d=document.createElement('div'),n=document.createElement('span'),t=document.createElement('b'),s=document.createElement('small');
+  d.className='temp '+className;n.textContent=name;s.textContent=note;
+  t.textContent=degrees.toLocaleString('nb-NO',{maximumFractionDigits:1})+'°';
+  d.append(n,t,s);return d;
+}
+function showTemps(){
+  const cards=[],now=Date.now();
+  /* Varselet gjelder time for time. Vi viser timen som er nærmest nå. */
+  const hour=outside&&outside.hours.reduce((a,b)=>Math.abs(b[0]-now)<Math.abs(a[0]-now)?b:a);
+  const showOutside=hour&&Math.abs(hour[0]-now)<60*MINUTE;
+  if(showOutside)cards.push(card('Ute',hour[1],'varsel nå','out'));
+  if(inside){
+    const taken=new Date(inside.updated),age=now-taken;
+    const clock=taken.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+    if(age<GONE)for(const s of inside.sensors)cards.push(card(s.name,s.temperature,age>LATE?'målt kl. '+clock:s.humidity+' % fukt',''));
+  }
+  $('temps').replaceChildren(...cards);
+  $('credit').textContent=showOutside?'Værdata: MET Norway, creativecommons.org/licenses/by/4.0':'';
+}
+async function loadInside(){
+  const key=store.get('temp_key');
+  if(!key)return;
+  const r=await fetch(INSIDE_URL,{cache:'no-store'});
+  if(!r.ok)return;
+  const box=await r.json(),k=await crypto.subtle.importKey('raw',bytes(key),'AES-GCM',false,['decrypt']);
+  inside=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(box.iv)},k,bytes(box.data))));
+}
+async function loadOutside(){
+  const place=store.get('temp_place');
+  if(!place)return;
+  try{outside=JSON.parse(store.get('temp_outside'))}catch(e){}
+  if(outside&&outside.place!==place)outside=null;
+  /* MET ber om at vi ikke spør igjen før svaret har gått ut. */
+  if(outside&&Date.now()<outside.expires)return;
+  const [lat,lon]=place.split(',');
+  const r=await fetch(OUTSIDE_URL+'?lat='+lat+'&lon='+lon);
+  if(!r.ok)return;
+  const series=(await r.json()).properties.timeseries;
+  outside={place,expires:Math.max(Date.parse(r.headers.get('expires'))||0,Date.now()+10*MINUTE),
+    hours:series.slice(0,30).map(x=>[Date.parse(x.time),x.data.instant.details.air_temperature])};
+  store.set('temp_outside',JSON.stringify(outside));
+}
+/* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
+const loadTemps=()=>{for(const load of [loadInside,loadOutside])load().catch(()=>{}).then(showTemps)};
+takeLink();loadTemps();
+addEventListener('hashchange',()=>{takeLink();loadTemps()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTemps()});
+setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 </script>
 </body>
 </html>
