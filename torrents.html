@@ -18,8 +18,9 @@ header a{display:flex;align-items:center;justify-content:center;width:48px;heigh
 header svg{width:24px;height:24px;fill:#e2d4d0}
 h1{font-size:28px;font-weight:600}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px;padding:28px 0}
-#apps{display:flex;width:100%;flex-wrap:wrap;justify-content:center;gap:20px}
-#apps a{display:flex;flex-direction:column;align-items:center;width:240px;padding:24px 12px 22px;border-radius:20px;background:#26202bd9;color:inherit;text-align:center;text-decoration:none}
+/* Knappene står samlet, høyst fire i bredden. */
+#apps{display:flex;width:100%;max-width:1020px;flex-wrap:wrap;justify-content:center;gap:20px}
+#apps a{display:flex;flex-direction:column;align-items:center;width:calc(25% - 15px);padding:24px 12px 22px;border-radius:20px;background:#26202bd9;color:inherit;text-align:center;text-decoration:none}
 #apps a:active{background:#352b3a}
 #apps svg{width:72px;height:72px;margin-bottom:12px;fill:none;stroke:#e2d4d0;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #apps b{font-size:26px;font-weight:600;line-height:1.3}
@@ -36,8 +37,6 @@ button{height:48px;padding:0 24px;border:0;border-radius:24px;background:#e2d4d0
 #error{color:#e5a99b}
 #error:empty{display:none}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
-/* Seks knapper står tre og tre. */
-#apps:has(a:nth-child(6):last-child){max-width:780px}
 @media(max-width:600px){#apps{gap:12px}#apps a{width:calc(50% - 6px);padding:18px 8px}#apps b{font-size:21px}#apps span{font-size:15px}#apps svg{width:56px;height:56px;margin-bottom:8px}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
