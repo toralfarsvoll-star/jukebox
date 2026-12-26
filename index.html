@@ -19,9 +19,9 @@ if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+loc
 /* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
 html{height:100%;background:#1a151e}
 body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
-#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:40px 64px;padding:72px 24px}
-.page{display:flex;flex-direction:column;align-items:center;gap:20px;color:inherit;text-decoration:none;font-weight:500;font-size:clamp(24px,5vmin,40px);line-height:1.1;text-align:center}
-.page img{display:block;width:min(36vmin,280px);height:min(36vmin,280px);border-radius:50%;background:#352b3a;transition:transform .15s,background .15s;pointer-events:none}
+#pages{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:20px clamp(24px,5vw,110px);padding:18px 16px 14px}
+.page{display:flex;flex-direction:column;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:500;font-size:clamp(17px,2.6vmin,21px);line-height:1.1;text-align:center}
+.page img{display:block;width:clamp(72px,12vmin,96px);height:clamp(72px,12vmin,96px);border-radius:50%;background:#352b3a;transition:transform .15s,background .15s;pointer-events:none}
 .page:active img{transform:scale(.95);background:#4a3c50}
 .page:focus-visible{outline:2px solid #e2d4d0;outline-offset:8px;border-radius:12px}
 #hint{position:fixed;top:64px;right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#4a3c50;opacity:0;transition:opacity .3s;pointer-events:none}
@@ -47,17 +47,14 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #waste small{display:block;font-size:14px}
 #forecast{width:min(1040px,100% - 24px);margin:16px auto 0;padding:10px 20px 8px;border-radius:16px;background:#26202bd9;pointer-events:none}
 #forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;font-size:18px;font-weight:500;line-height:1.3}
-#forecast h2 small{font-size:11px;font-weight:400;color:#ae9ca7}
+#forecast h2 small{font-size:14px;font-weight:400;color:#ae9ca7}
+#forecast p{font-size:18px;line-height:1.35;text-align:center;color:#ae9ca7}
 #forecast svg{display:block;width:100%;overflow:visible}
 #forecast text{font-size:15px;font-weight:600;fill:#e2d4d0;text-anchor:middle;paint-order:stroke;stroke:#26202b;stroke-width:3px;stroke-linejoin:round}
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
-/* Når været vises, er det hovedsaken. Knappene blir mindre, men fortsatt lette å treffe. */
-#forecast:not(:empty)+#pages{gap:20px clamp(24px,5vw,110px);padding:18px 16px 14px}
-#forecast:not(:empty)+#pages .page{gap:8px;font-size:clamp(17px,2.6vmin,21px)}
-#forecast:not(:empty)+#pages img{width:clamp(72px,12vmin,96px);height:clamp(72px,12vmin,96px)}
 /* I høydeformat: høyst fire knapper i bredden. */
-@media(orientation:portrait){#forecast:not(:empty)+#pages{column-gap:clamp(24px,7vw,64px);padding-inline:max(16px,calc(50% - 320px))}}
+@media(orientation:portrait){#pages{column-gap:clamp(24px,7vw,64px);padding-inline:max(16px,calc(50% - 320px))}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -70,7 +67,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <main id="pages"></main>
 </div>
 <div id="hint" role="status"></div>
-<script src="tibber.js"></script>
+<script src="tibber.js?v=2"></script>
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
 const PAGES=[
@@ -102,7 +99,7 @@ const MINUTE=60e3,LATE=40*MINUTE,GONE=180*MINUTE;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const saved=k=>{try{return JSON.parse(store.get(k))}catch(e){return null}};
-let inside=saved('temp_inside'),outside=saved('weather');
+let inside=saved('temp_inside'),outside=saved('weather'),outsideFailed=false,outsideRetry;
 function takeLink(){
   const m=location.hash.match(/^#temp=([\w-]{43})&sted=(-?\d+\.?\d*),(-?\d+\.?\d*)$/);
   if(!m)return;
@@ -124,9 +121,10 @@ function showInside(){
    Temperatur, nedbør og vind har hver sin rad, siden de måles i ulike enheter. */
 function showForecast(){
   const now=Date.now(),hours=outside?outside.hours.filter(h=>h.time>now-30*MINUTE&&h.time<=now+24.5*60*MINUTE):[];
-  if(hours.length<6)return $('forecast').replaceChildren();
+  /* Uten varsel står det hvorfor, så feilen ikke er usynlig. */
+  if(hours.length<6)return $('forecast').replaceChildren(el('p',!store.get('temp_place')?'Værvarsel: åpne lenken med temperatur og sted på denne enheten':outsideFailed?'Får ikke hentet været fra Meteorologisk institutt. Prøver igjen av seg selv.':'Henter været fra Meteorologisk institutt …'));
   const last=hours.length-1;
-  $('forecast').innerHTML='<h2><span>Værvarsel, neste '+last+' timer</span><small>MET Norway, creativecommons.org/licenses/by/4.0</small></h2><svg role="img"></svg>';
+  $('forecast').innerHTML='<h2><span>Værvarsel, neste '+last+' timer</span><small>Vær fra Meteorologisk institutt (MET Norway)'+(outside.fetched?', hentet kl. '+clock(outside.fetched):'')+'. Lisens: creativecommons.org/licenses/by/4.0</small></h2><svg role="img"></svg>';
   const svg=$('forecast').querySelector('svg'),full=svg.clientWidth;
   /* Tegnes så stort som skjermen har plass til. */
   const scale=Math.max(1,Math.min(full/610,(innerHeight-396)/172)),width=full/scale;
@@ -205,7 +203,8 @@ const usage=tibber.live(d=>{
   usageShown=Date.now();
   $('usage').replaceChildren('Bruker nå ',el('b',tibber.power(d.power)),', '+Math.round(d.accumulatedConsumption)+' kWh i dag');
 });
-const showTemps=()=>{showInside();showWaste();showPower();showForecast()};
+/* Hver del tegnes for seg, så en feil i én ikke skjuler resten. */
+const showTemps=()=>{for(const show of [showInside,showWaste,showPower,showForecast])try{show()}catch(e){console.error(e)}};
 async function loadInside(){
   const key=store.get('temp_key');
   if(!key)return;
@@ -222,15 +221,27 @@ async function loadOutside(){
   /* MET ber om at vi ikke spør igjen før svaret har gått ut. */
   if(outside&&Date.now()<outside.expires)return;
   const [lat,lon]=place.split(',');
-  const r=await fetch(OUTSIDE_URL+'?lat='+lat+'&lon='+lon);
-  if(!r.ok)return;
-  const series=(await r.json()).properties.timeseries;
-  outside={place,expires:Math.max(Date.parse(r.headers.get('expires'))||0,Date.now()+10*MINUTE),
-    hours:series.slice(0,40).map(({time,data})=>{
+  /* Feiler det, prøver vi igjen etter ett minutt første gang, deretter hvert femte. */
+  const first=!outsideFailed;
+  clearTimeout(outsideRetry);
+  try{
+    const r=await fetch(OUTSIDE_URL+'?lat='+lat+'&lon='+lon,{signal:AbortSignal.timeout(20e3)});
+    if(!r.ok)throw new Error('MET svarte '+r.status);
+    outside=readForecast(place,r.headers.get('expires'),await r.json());
+    outsideFailed=false;
+  }catch(e){
+    outsideFailed=true;
+    if(first)outsideRetry=setTimeout(()=>{if(!document.hidden)loadOutside().then(showTemps)},MINUTE);
+    return;
+  }
+  store.set('weather',JSON.stringify(outside));
+}
+function readForecast(place,expires,body){
+  return {place,fetched:Date.now(),expires:Math.max(Date.parse(expires)||0,Date.now()+10*MINUTE),
+    hours:body.properties.timeseries.slice(0,40).map(({time,data})=>{
       const d=data.instant.details,next=data.next_1_hours;
       return {time:Date.parse(time),temp:d.air_temperature,wind:d.wind_speed,from:d.wind_from_direction,rain:next?next.details.precipitation_amount:0};
     })};
-  store.set('weather',JSON.stringify(outside));
 }
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
 const loadTemps=()=>{for(const load of [loadInside,loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
