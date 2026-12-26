@@ -34,8 +34,9 @@ details[open] .text{display:block}
 .body{padding:0 16px 14px}
 .body p+p{margin-top:8px}
 .body p:empty{display:none}
+[hidden]{display:none!important}
+button.go{justify-content:center;margin-top:0;border:0;font:500 17px system-ui,sans-serif;cursor:pointer}
 .go{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:8px 20px;border-radius:24px;background:#4a3c50;color:#e2d4d0;font-weight:500;text-decoration:none}
-.papers{display:flex;flex-wrap:wrap;gap:0 10px}
 .empty{padding:12px 16px;color:#ae9ca7}
 footer{margin-top:28px;font-size:13px;color:#ae9ca7}
 footer a{color:inherit}
@@ -51,11 +52,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <h1>Nyheter</h1>
 </header>
 <main class="columns">
-<!-- Avisenes nyhetsstrømmer kan ikke leses fra andre nettsider, så her er bare lenker til dem. -->
-<section><h2>Lokalt</h2><p class="status" id="local-status">Henter …</p><div class="list" id="local"></div>
-<div class="papers"><a class="go" href="https://www.aftenbladet.no/lokalt" target="_blank" rel="noopener">Aftenbladet</a><a class="go" href="https://www.rastavanger.no/" target="_blank" rel="noopener">RA Stavanger</a></div></section>
-<section><h2>Større nyheter</h2><p class="status" id="top-status">Henter …</p><div class="list" id="top"></div>
-<div class="papers"><a class="go" href="https://www.vg.no/" target="_blank" rel="noopener">Åpne VG</a></div></section>
+<section><h2>Lokalt</h2><p class="status" id="local-status">Henter …</p><div class="list" id="local"></div></section>
+<section><h2>Større nyheter</h2><p class="status" id="top-status">Henter …</p><div class="list" id="top"></div></section>
 <section><h2>Politilogg</h2><p class="status" id="police-status">Henter …</p><div class="list" id="police"></div></section>
 </main>
 <footer>Politiloggen: Politiet, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Overskrifter: NRK.</footer>
@@ -63,7 +61,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 const MINUTE=60e3,HOUR=60*MINUTE,DAY=24*HOUR;
 /* Fylles av .github/workflows/politiloggen.yml */
 const POLICE_URL='https://raw.githubusercontent.com/toralfarsvoll-star/jukebox/nyheter/politiloggen.json';
-const LOCAL_URL='https://www.nrk.no/rogaland.rss',TOP_URL='https://www.nrk.no/toppsaker.rss';
+/* Lokalt slår sammen sakene fra NRK Rogaland og de korte meldingene i «Nyheter fra Rogaland». */
+const LOCAL_URLS=['https://www.nrk.no/rogaland.rss','https://www.nrk.no/rogaland/nyheter-fra-rogaland-1.16603632.rss'];
+const TOP_URLS=['https://www.nrk.no/toppsaker.rss'];
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
@@ -74,7 +74,18 @@ function when(t){
 }
 const tidy=s=>(s||'').replace(/\s+/g,' ').trim();
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const show=(id,items,empty)=>$(id).replaceChildren(...items.length?items:[el('p','empty',empty)]);
+/* Seks saker vises først. Resten kommer med «Vis flere», så delene under ikke skyves langt ned på mobil. */
+const FIRST=6,all=new Set();
+function show(id,items,empty){
+  const rest=items.slice(FIRST);
+  $(id).replaceChildren(...items.length?items:[el('p','empty',empty)]);
+  if(!rest.length)return;
+  const more=el('button','go','');
+  more.type='button';
+  const update=()=>{for(const e of rest)e.hidden=!all.has(id);more.textContent=all.has(id)?'Vis færre':'Vis '+rest.length+' flere'};
+  more.onclick=()=>{all.has(id)?all.delete(id):all.add(id);update()};
+  update();$(id).append(more);
+}
 
 /* En sak som kan trykkes på for mer. Åpne saker forblir åpne når listen hentes på nytt. */
 const open=new Set();
@@ -95,7 +106,7 @@ async function loadPolice(){
   const {updated,threads}=await r.json(),now=Date.now(),age=now-Date.parse(updated);
   /* Listen gjelder ett døgn. Er den eldre enn det, er den ikke nyheter lenger. */
   if(age>DAY)throw 0;
-  const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn)).slice(0,5);
+  const fresh=threads.filter(t=>now-Date.parse(t.lastMessageOn)<DAY).sort((a,b)=>Date.parse(b.lastMessageOn)-Date.parse(a.lastMessageOn));
   show('police',fresh.map(t=>{
     const area=tidy(t.area).replace(/\.$/,''),[first,...later]=t.messages;
     const count=later.length?'. '+later.length+(later.length===1?' oppdatering':' oppdateringer'):'';
@@ -108,21 +119,27 @@ async function loadPolice(){
 }
 
 /* ---- NRK ---- */
-async function loadNrk(id,url,newestFirst){
+async function readNrk(url){
   const r=await fetch(url);
   if(!r.ok)throw 0;
   const get=(i,tag)=>i.querySelector(tag)?.textContent||'';
-  const items=[...new DOMParser().parseFromString(await r.text(),'text/xml').querySelectorAll('item')]
-    .map(i=>({title:get(i,'title'),link:get(i,'link'),text:tidy(get(i,'description')),time:Date.parse(get(i,'pubDate'))}))
+  return [...new DOMParser().parseFromString(await r.text(),'text/xml').querySelectorAll('item')]
+    .map(i=>({title:tidy(get(i,'title')),link:get(i,'link'),text:get(i,'description').split('\n').map(tidy),time:Date.parse(get(i,'pubDate'))}))
     .filter(n=>n.link.startsWith('https://www.nrk.no/'));
+}
+async function loadNrk(id,urls,newestFirst){
+  /* Svarer minst én av strømmene, vises den. */
+  const parts=(await Promise.allSettled(urls.map(readNrk))).filter(p=>p.status==='fulfilled').map(p=>p.value);
+  if(!parts.length)throw 0;
+  const seen=new Set(),items=parts.flat().filter(n=>!seen.has(n.title)&&seen.add(n.title)&&Date.now()-n.time<30*DAY);
   /* Toppsakene står i den rekkefølgen NRK har valgt. */
   if(newestFirst)items.sort((a,b)=>b.time-a.time);
-  show(id,items.slice(0,6).map(n=>card(n.link,n.title,[el('small','',capital(when(n.time)))],[n.text],n.link,'Les hele saken hos NRK')),'Ingen saker nå.');
+  show(id,items.slice(0,30).map(n=>card(n.link,n.title,[el('small','',capital(when(n.time)))],n.text,n.link,'Åpne hos NRK')),'Ingen saker nå.');
   $(id+'-status').textContent=(newestFirst?'NRK Rogaland':'NRK')+'. Hentet kl. '+clock(Date.now());
 }
 
 /* Hver del kan feile for seg. Det som alt vises, blir stående med klokkeslettet det ble hentet. */
-const load=()=>{for(const [id,get] of [['police',loadPolice],['local',()=>loadNrk('local',LOCAL_URL,true)],['top',()=>loadNrk('top',TOP_URL,false)]])
+const load=()=>{for(const [id,get] of [['police',loadPolice],['local',()=>loadNrk('local',LOCAL_URLS,true)],['top',()=>loadNrk('top',TOP_URLS,false)]])
   get().catch(()=>{if(!$(id).children.length)$(id+'-status').textContent='Får ikke hentet dette nå. Prøver igjen om litt.'})};
 load();
 setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
