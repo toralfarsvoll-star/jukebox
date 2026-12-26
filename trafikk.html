@@ -61,7 +61,6 @@ h2{margin:28px 0 12px;font-size:18px;font-weight:600}
 #route input{width:100%;height:52px;padding:0 16px;border:1px solid #737d7c;border-radius:14px;background:#26202b;color:#e2d4d0;font:400 18px system-ui,sans-serif}
 #route #route-error{color:#e5a99b;font-size:16px}
 #route p:empty{display:none}
-#map-box h2{margin-top:0}
 #map{height:min(500px,65vh);border-radius:14px;background:#26202b;font:inherit}
 #map .leaflet-tile-pane{opacity:.9}
 #map .leaflet-bar a{width:44px;height:44px;line-height:44px;background:#352b3a;color:#e2d4d0;border-color:#4a3c50}
@@ -103,12 +102,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </form>
 <div class="links" id="route-links"></div>
 </section>
-<section id="map-box" hidden>
-<h2>Trafikkart</h2>
-<p class="status" id="map-status" role="status">Henter …</p>
-<div id="map"></div>
-<p class="key"><span><i style="background:#2eab30"></i>Fri flyt</span><span><i style="background:#f2a33a"></i>Tregt</span><span><i style="background:#ff2323"></i>Kø</span><span><i style="background:#8f1d22"></i>Stengt</span><span id="map-help" hidden>Flytt og zoom med to fingre.</span></p>
-</section>
 <p id="status" role="status">Henter …</p>
 <div class="list" id="mine"></div>
 <details id="more" hidden><summary>Andre strekninger</summary><div class="list" id="others"></div></details>
@@ -118,6 +111,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <h2>Kamera langs E39</h2>
 <div class="list" id="cameras"></div>
 <div class="links"><a class="go" href="https://trafikkork.no/by/stavanger" target="_blank" rel="noopener">trafikkork.no</a></div>
+<section id="map-box" hidden>
+<h2>Trafikkart</h2>
+<p class="status" id="map-status" role="status">Henter …</p>
+<div id="map"></div>
+<p class="key"><span><i style="background:#2eab30"></i>Fri flyt</span><span><i style="background:#f2a33a"></i>Tregt</span><span><i style="background:#ff2323"></i>Kø</span><span><i style="background:#8f1d22"></i>Stengt</span><span id="map-help" hidden>Flytt og zoom med to fingre.</span></p>
+</section>
 </main>
 <footer>Reisetider og kamera: Statens vegvesen, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD)</a>. Kamerabilder kan være forsinket. Hele ruten og trafikkart: © TomTom.</footer>
 <script>
