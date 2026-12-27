@@ -11,16 +11,18 @@
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
-Er det under 10 grader ute når pumpen varmer, brukes bare 2 og 3.
+Er det under 10 grader ute når pumpen varmer, går den bare ned til 1 om natten, og blir der så lenge det holder.
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
 Er det langt igjen, begynner den på 4, i høyst en halvtime.
 Kjøling virker på samme måte, bare motsatt vei.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
+Temperaturer og endringer de siste ukene ligger i logg.csv i samme mappe som programmet.
 Innloggingen ligger kun på denne PC-en, i ~/.config/varmepumpe/config.json.
 Siden har ingen innlogging. Alle på hjemmenettet kan styre pumpen der.
 """
 
 import asyncio
+import csv
 import getpass
 import ipaddress
 import json
@@ -59,6 +61,9 @@ UNIT = Path.home() / ".config/systemd/user/varmepumpe.service"
 # Ligger i samme mappe som programmet, så siden også kan åpnes rett fra PC-en.
 PAGE_FILES = ("varmepumpe.html", "skumring.svg")
 PORT = 8767
+LOG = APP.parent / "logg.csv"
+# Én linje hvert femte minutt, og ved hver endring. Full logg blir liggende som logg-forrige.csv.
+LOG_EVERY, LOG_SIZE = 300, 1_000_000
 # Temperaturprogrammet (tapo_sensor.py) på samme PC viser målingene her.
 TAPO_URL = "http://127.0.0.1:8765/"
 ROOM_STATE = CONFIG.parent / "rom.json"
@@ -81,8 +86,9 @@ CLOSE_ENOUGH = 0.5
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
 # En styrke som ble for svak, prøves ikke igjen på et halvt døgn, så viften ikke går opp og ned.
 ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
-# Så kaldt ute er styrke 1 for lite uansett.
+# Så kaldt ute går viften bare ned til 1 om natten. Holder det, får den stå på 1 utover dagen også.
 COLD_OUTSIDE = 10
+NIGHT_FROM, NIGHT_TO = 23, 7
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
 BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
@@ -312,11 +318,9 @@ def next_setpoint(mode, target, room, earlier, setpoint):
 
 
 def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
-    """Laveste styrke som holder. weak er styrkene som nylig viste seg for svake."""
+    """Laveste styrke som holder. weak er styrkene som nylig viste seg for svake. Viften settes ikke ned under lowest."""
     level = ROOM_FANS.index(fan)
     missing, change = left(mode, target, room, earlier)
-    if level < lowest:
-        return ROOM_FANS[lowest]
     if missing >= CLOSE_ENOUGH and change < 0.2:
         return ROOM_FANS[min(level + 1, len(ROOM_FANS) - 1)]
     if missing <= 0.2 and level > lowest and unchanged_for >= FAN_DOWN_AFTER and ROOM_FANS[level - 1] not in weak:
@@ -439,6 +443,7 @@ class Pump:
     def __init__(self, config):
         self.config = config
         self.manager = None
+        self.logged, self.logged_at = None, 0
         self.device = None
         self.updated = None
         self.problem = "Kobler til Toshiba."
@@ -532,7 +537,46 @@ class Pump:
                     await self.adjust()
                 except Refused as error:
                     print(f"Justerte ikke: {error}", flush=True)
+                try:
+                    self.log()
+                except OSError as error:
+                    print(f"Fikk ikke skrevet loggen: {error}", flush=True)
                 await asyncio.sleep(60)
+
+    def log(self):
+        if not self.connected():
+            return
+        room, state = self.room, self.status()
+        own, outside = room.own() or {}, room.outside() or {}
+        settings = {
+            "på": int(state["on"]),
+            "modus": state["mode"],
+            "ønsket": state["room"],
+            "innstilt": state["temperature"],
+            "vifte": state["fan"],
+            "pc_velger_vifte": int(state["fan_auto"]),
+            "raskere": int(state["boost"]),
+        }
+        if settings == self.logged and time.time() - self.logged_at < LOG_EVERY:
+            return
+        self.logged, self.logged_at = settings, time.time()
+        row = {
+            "tid": f"{datetime.now():%Y-%m-%d %H:%M}",
+            **settings,
+            "stue": own.get("temperature"),
+            "ute": outside.get("temperature"),
+            "pumpe_inne": state["indoor"],
+            "pumpe_ute": state["outdoor"],
+        }
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > LOG_SIZE:
+            LOG.replace(LOG.with_name("logg-forrige.csv"))
+        new = not LOG.exists()
+        with LOG.open("a", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, row)
+            if new:
+                writer.writeheader()
+            writer.writerow(row)
 
     def can_follow(self):
         """Pumpen er på og varmer eller kjøler vanlig, så den kan styres etter Tapo."""
@@ -609,6 +653,9 @@ class Pump:
 
     def lowest_fan(self):
         if self.device.ac_mode != ToshibaAcMode.HEAT:
+            return 0
+        hour = datetime.now().hour
+        if hour >= NIGHT_FROM or hour < NIGHT_TO:
             return 0
         outside = self.device.ac_outdoor_temperature
         return 1 if outside is None or outside < COLD_OUTSIDE else 0
