@@ -87,8 +87,11 @@ const tibber=(()=>{
     if(!account()||!account().live||known&&Math.abs(Date.now()-known.at)<HOUR||Date.now()-peaksTried<10*MINUTE)return;
     peaksTried=Date.now();
     const {viewer}=await ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:HOURLY,last:744){nodes{from consumption}}}}}',{home:account().home});
+    keepPeaks(viewer.home.consumption.nodes.filter(n=>n&&n.consumption!=null).map(n=>({time:Date.parse(n.from),kwh:n.consumption})));
+  }
+  function keepPeaks(hours){
     const days={};
-    for(const n of viewer.home.consumption.nodes)if(n&&n.consumption!=null){const day=dayStart(Date.parse(n.from));days[day]=Math.max(days[day]||0,n.consumption)}
+    for(const h of hours){const day=dayStart(h.time);days[day]=Math.max(days[day]||0,h.kwh)}
     write('tibber_peaks',{at:Date.now(),days});
   }
   function seen(time,kwh){
@@ -165,5 +168,5 @@ const tibber=(()=>{
   const power=w=>w<1000?Math.round(w)+' W':(w/1000).toLocaleString('nb-NO',{minimumFractionDigits:1,maximumFractionDigits:1})+' kW';
   const hour=t=>String(new Date(t).getHours()).padStart(2,'0');
   const ore=n=>Math.round(n)+' øre';
-  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,loadPeaks,extraCost,peakWatch,HOUR};
+  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,loadPeaks,keepPeaks,dayPeaks,extraCost,peakWatch,HOUR};
 })();

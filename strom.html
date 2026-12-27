@@ -23,7 +23,8 @@ h2{font-size:18px;font-weight:600}
 [hidden]{display:none!important}
 section,.card{border-radius:16px;background:#26202bd9;padding:14px 20px}
 section{margin-top:16px}
-#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(min-width:1000px){#cards{grid-template-columns:repeat(6,1fr)}}
 .card span,.card small{display:block}
 .card span,.soft{color:#ae9ca7}
 .card b{display:block;font-size:40px;font-weight:600;line-height:1.2}
@@ -67,6 +68,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4
   .on main,.on #content{flex:1;min-height:0;display:flex;flex-direction:column}
   .on #setup{display:none}
   .on section,.on .card{padding:8px 16px}
+  .on .card{padding:8px 12px}
   .on #cards{gap:10px}
   .on .card b{font-size:28px;line-height:1.15}
   .on .card small{font-size:13px}
@@ -110,6 +112,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="cards">
 <div class="card"><span>Bruker nå</span><b id="power">–</b><small id="power-note">Kobler til …</small></div>
 <div class="card"><span>Brukt i dag</span><b id="today">–</b><small id="today-cost"></small></div>
+<div class="card"><span>Topptime i dag</span><b id="peak-day">–</b><small id="peak-day-note"></small></div>
+<div class="card"><span>Kapasitetsledd</span><b id="step">–</b><small id="step-note"></small></div>
 <div class="card"><span>Tibber viser</span><b id="price">–</b><small id="price-note"></small></div>
 <div class="card"><span>Du betaler totalt</span><b id="total">–</b><small id="total-note"></small></div>
 </div>
@@ -121,7 +125,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </div>
 </main>
 <footer id="footer" hidden><p>«Tibber» er spotpris fra Tibber, uten nettleie og Norgespris. «Totalt» er Norgespris, påslag til Tibber, nettleie fra Lnett og avgifter. De faste beløpene per måned er bare med under måneden.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
-<script src="tibber.js?v=3"></script>
+<script src="tibber.js?v=4"></script>
 <script>
 const $=id=>document.getElementById(id);
 const number=(n,d=0)=>n.toLocaleString('nb-NO',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -157,6 +161,18 @@ function showPrices(){
   for(const v of new Set([Math.max(...values),Math.min(...values)])){const i=values.indexOf(v);marks+='<text x="'+Math.min(width-14,Math.max(14,(i+.5)*slot)).toFixed(1)+'" y="'+(Math.min(y(v),y(0))+18).toFixed(1)+'" class="strong">'+Math.round(v)+'</text>'}
   svg.innerHTML=marks;
   svg.setAttribute('aria-label','Tibbers pris per time, fra '+tibber.ore(Math.min(...values))+' til '+tibber.ore(Math.max(...values))+(known.length?'. Totalt fra '+tibber.ore(Math.min(...known))+' til '+tibber.ore(Math.max(...known)):''));
+}
+
+/* Kapasitetsleddet vises hele tiden. Toppene ligger lagret på enheten, så de er der også når Tibber ikke svarer. */
+const kw=n=>number(n,1)+' kW',steps=s=>s.from+'–'+s.to+' kW';
+function showStep(){
+  const now=Date.now(),today=dayStart(now),first=new Date(today).setDate(1),days=tibber.dayPeaks();
+  const day=days[today],own=day==null?null:tibber.capacity([day],now);
+  const month=Object.keys(days).filter(d=>d>=first).map(d=>days[d]),step=tibber.capacity(month,now);
+  $('peak-day').textContent=day==null?'–':kw(day);
+  $('peak-day-note').textContent=day==null?'Ingen timer målt ennå i dag':own?'Tilsvarer '+steps(own).replace(' ','\u00a0'):'';
+  $('step').textContent=step?steps(step):'–';
+  $('step-note').textContent=step?'Snitt i '+new Date(now).toLocaleDateString('nb-NO',{month:'long'})+' '+kw(step.average)+', '+kr(step.price):month.length?'Satsene for i år mangler':'Ingen timer målt ennå i måneden';
 }
 
 /* Forbruket time for time, siden nettleien er ulik dag og natt. Tibber gir høyst 744 timer, altså 31 døgn. */
@@ -200,9 +216,8 @@ function showUse(){
   const month=hours.filter(h=>h.time>=first.getTime());
   $('month-title').textContent=new Date().toLocaleDateString('nb-NO',{month:'long'}).replace(/^./,c=>c.toUpperCase())+' så langt';
   if(!month.length){$('month-note').textContent=empty;return $('month').replaceChildren()}
-  const s=sum(month),r=tibber.rates(today),peaks=new Map();
-  for(const h of month)peaks.set(dayStart(h.time),Math.max(peaks.get(dayStart(h.time))||0,h.kwh));
-  const step=tibber.capacity(peaks.values(),today),end=month[month.length-1].time+tibber.HOUR;
+  const s=sum(month),r=tibber.rates(today),days=tibber.dayPeaks();
+  const step=tibber.capacity(Object.keys(days).filter(d=>d>=first.getTime()).map(d=>days[d]),today),end=month[month.length-1].time+tibber.HOUR;
   $('month-note').textContent='Fram til '+new Date(end-1).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+(new Date(end).getHours()?tibber.hour(end):'24');
   rows('month',null,[
     [['Brukt',number(s.kwh)+' kWh']],
@@ -221,6 +236,7 @@ async function loadUse(){
   const {viewer}=await tibber.ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:HOURLY,last:744){nodes{from cost consumption}}}}}',{home:tibber.account().home});
   hours=viewer.home.consumption.nodes.filter(n=>n&&n.consumption!=null).map(n=>({time:Date.parse(n.from),kwh:n.consumption,cost:n.cost||0}));
   hoursLoaded=Date.now();
+  tibber.keepPeaks(hours);
 }
 /* Pulse gir bare summen for dagen, så den fordeles likt på timene som har gått. Derfor «ca.». */
 function costToday(kwh,time){
@@ -229,7 +245,10 @@ function costToday(kwh,time){
   return kwh*sum/count/100;
 }
 
+/* Husker også hva timen er kommet til, siden Tibber er sen med timene i dag. */
+const watch=tibber.peakWatch();
 const live=tibber.live(d=>{
+  watch(d);showStep();
   if(!d){$('power').textContent='–';$('power-note').textContent='Ingen kontakt med Pulse nå, prøver igjen';return}
   $('power').textContent=tibber.power(d.power);
   $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
@@ -245,12 +264,12 @@ function rejected(){
 function load(){
   if(!tibber.account())return;
   tibber.loadPrices().then(showPrices).catch(e=>e.badKey?rejected():showPrices());
-  loadUse().then(()=>{showUse();showPrices()}).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
+  loadUse().then(()=>{showUse();showStep();showPrices()}).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
 }
 function show(){
   const on=!!tibber.account();
   document.body.classList.toggle('on',on);$('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
-  if(on)showPrices();
+  if(on){showStep();showPrices()}
 }
 function start(){show();if(tibber.account()){load();live.start();if(!tibber.account().live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse'}}}
 $('form').onsubmit=async e=>{
@@ -268,7 +287,7 @@ $('leave').onclick=()=>{
 start();
 addEventListener('resize',()=>{if(tibber.account())showPrices()});
 document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)live.stop();else{showPrices();load();live.start()}});
-setInterval(()=>{if(!document.hidden&&tibber.account()){showPrices();load()}},60e3);
+setInterval(()=>{if(!document.hidden&&tibber.account()){showStep();showPrices();load()}},60e3);
 </script>
 </body>
 </html>
