@@ -12,7 +12,7 @@ Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
-Er det veldig kaldt, begynner den på 4, i høyst en time.
+Er det veldig kaldt, begynner den på 4, i høyst en halvtime.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
 Innloggingen ligger kun på denne PC-en, i ~/.config/varmepumpe/config.json.
 Siden har ingen innlogging. Alle på hjemmenettet kan styre pumpen der.
@@ -81,7 +81,7 @@ FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
 BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
 # Mangler det så mange grader, brukes styrke 4 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
-STRONG_FAN, STRONG_FROM, STRONG_UNTIL, STRONG_FOR = "MEDIUM_HIGH", 2.5, 1.5, 3600
+STRONG_FAN, STRONG_FROM, STRONG_UNTIL, STRONG_FOR = "MEDIUM_HIGH", 2.5, 1.5, 1800
 # Pumpen settes aldri lenger unna ønsket romtemperatur enn dette, og aldri over AUTO_MAX.
 BELOW, ABOVE, AUTO_MAX = 2, 6, 28
 # Huben kan vise en død sensor som tilkoblet. Står alt helt stille så lenge, stoler vi ikke på den.
