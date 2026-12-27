@@ -30,7 +30,6 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0}
 header a{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-width:48px;height:48px;border-radius:24px;background:#352b3a;color:#e2d4d0;font-weight:600;font-size:16px;text-decoration:none}
 header a.to{padding:0 18px 0 7px}
 header a.to svg{margin-left:6px}
-header img{width:48px;height:48px;margin:0 -8px}
 #search{flex:1;display:flex;justify-content:center;min-width:0}
 #q{width:100%;max-width:520px;height:48px;padding:0 20px;border:2px solid transparent;border-radius:24px;background:#352b3a;font-size:17px;outline:none}
 #q:focus{border-color:#e2d4d0}
@@ -136,8 +135,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <header>
 <form id="search" role="search"><input id="q" type="search" placeholder="Hva vil du høre på?" aria-label="Søk" autocomplete="off" enterkeyhint="search"></form>
 <a class="to" href="https://open.spotify.com/" target="_blank" rel="noopener" aria-label="Åpne Spotify"><svg viewBox="0 0 24 24"><path d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM5 5h6V3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-6h-2v6H5z"/></svg><span>Åpne Spotify</span></a>
-<a class="to" href="./#radio" target="_top" aria-label="Radio"><svg viewBox="0 0 24 24"><path d="M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z"/></svg><span>Radio</span></a>
-<a class="to" href="jukebox.html" target="_top" aria-label="Jukebox"><img src="hjem-jukebox.svg" alt=""><span>Jukebox</span></a>
 </header>
 <nav aria-label="Biblioteket"><h2>Biblioteket</h2><div id="library"></div></nav>
 <main><div id="view"></div></main>
