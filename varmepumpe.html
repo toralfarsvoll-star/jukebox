@@ -62,6 +62,39 @@ button:disabled{opacity:.45;cursor:default}
 .button{display:inline-flex;align-items:center;text-decoration:none}
 button:focus-visible,a:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
 @media(max-width:600px){#degrees{gap:8px}#degrees b{font-size:58px}#degrees button{width:64px;height:64px;padding:16px}body{padding:14px}section{padding:14px;margin-bottom:12px}button{padding:0 14px}}
+/* Nettbrett og PC: alt skal synes uten å skrolle. Liggende i to kolonner, stående under hverandre. */
+@media(min-width:601px){
+body{padding:12px 16px}
+header{gap:12px;margin-bottom:8px}
+header a{width:36px;height:36px}
+h1{font-size:22px}
+section{margin:0;padding:12px 16px}
+h2{margin-bottom:6px}
+#controls{display:grid;gap:10px}
+#kinds{margin-bottom:6px}
+#degrees b{font-size:84px}
+#degrees button{width:68px;height:68px;padding:18px}
+.choices{gap:8px}
+#fan button{min-height:46px;padding:0 12px}
+#swing{grid-template-columns:repeat(9,1fr)}
+#swing button{padding:6px 2px;font-size:13px;line-height:1.2}
+#swing svg{width:40px;height:40px;margin-bottom:2px}
+#boost,#start{margin:8px auto 4px;padding:6px 20px}
+}
+@media(min-width:900px) and (orientation:landscape){
+header,main{max-width:1240px}
+#controls{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr auto}
+#temperature{grid-row:span 2}
+#rooms,#pump{align-items:center}
+#swing button{font-size:12px}
+#fan{flex-wrap:nowrap;gap:6px}
+#fan button{min-width:44px;padding:0 6px;font-size:16px;white-space:nowrap}
+}
+@media(min-width:900px) and (max-height:590px){
+#degrees b{font-size:64px}
+#degrees button{width:56px;height:56px;padding:12px}
+#swing svg{width:34px;height:34px}
+}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
