@@ -2,6 +2,10 @@
 <html lang="nb">
 <head>
 <meta charset="utf-8">
+<script>
+/* Siden vises i en ramme på startsiden, så lyden fortsetter når man går dit. */
+if(top===self)location.replace('./?side=musikk#musikk');
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a151e">
 <link rel="manifest" href="manifest.webmanifest">
@@ -115,11 +119,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
-<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<a href="./#" target="_top" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <form id="search" role="search"><input id="q" type="search" placeholder="Hva vil du høre på?" aria-label="Søk" autocomplete="off" enterkeyhint="search"></form>
 <a class="to" href="https://open.spotify.com/" target="_blank" rel="noopener" aria-label="Åpne Spotify"><svg viewBox="0 0 24 24"><path d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM5 5h6V3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-6h-2v6H5z"/></svg><span>Åpne Spotify</span></a>
-<a class="to" href="radio.html" aria-label="Radio"><svg viewBox="0 0 24 24"><path d="M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z"/></svg><span>Radio</span></a>
-<a class="to" href="jukebox.html" aria-label="Jukebox"><img src="hjem-jukebox.svg" alt=""><span>Jukebox</span></a>
+<a class="to" href="./#radio" target="_top" aria-label="Radio"><svg viewBox="0 0 24 24"><path d="M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z"/></svg><span>Radio</span></a>
+<a class="to" href="jukebox.html" target="_top" aria-label="Jukebox"><img src="hjem-jukebox.svg" alt=""><span>Jukebox</span></a>
 </header>
 <nav aria-label="Biblioteket"><h2>Biblioteket</h2><div id="library"></div></nav>
 <main><div id="view"></div></main>
@@ -156,6 +160,19 @@ const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem('jb_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('jb_'+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem('jb_'+k)}catch(e){}}};
 /* state er det som spilles nå, enten her eller på en annen enhet med samme konto (remote = navnet på den). */
 let player,deviceId,state=null,stateAt=0,seeking=false,here=false;
+
+/* Siden ligger i en ramme på startsiden, og er skjult når startsiden vises. Musikken fortsetter da. */
+const hidden=()=>document.hidden||!!frameElement&&frameElement.hidden;
+/* Startsiden viser det som høres her, og har en egen stoppknapp. Musikk på andre enheter vises ikke der. */
+function tell(){if(parent.nowPlaying)parent.nowPlaying(here&&state&&!state.paused?state.name+(state.artist?' · '+state.artist:''):null,()=>player.pause(),state&&state.again)}
+/* Startknappen på startsiden: fortsett der vi slapp, eller start den samme sangen i den samme listen på nytt. */
+async function resume(){
+  const from=parent.toStart&&parent.toStart();
+  if(!from||!deviceId)return;
+  player.activateElement();
+  if(here&&state)return player.resume();
+  try{await control('PUT','play',{},from.again)}catch(e){parent.startFailed();toast(e.message)}
+}
 
 let toastTimer;
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
@@ -318,7 +335,7 @@ async function render(){
   try{await show(view,show===search?decodeURIComponent(arg):arg);mark()}
   catch(e){
     if(!(e instanceof LoginError))return view.append(el('p','note',e.message));
-    const a=el('a','','Åpne jukeboksen og logg inn');a.href='jukebox.html';
+    const a=el('a','','Åpne jukeboksen og logg inn');a.href='jukebox.html';a.target='_top';
     view.replaceChildren(el('p','note','Dere er ikke logget inn på Spotify. ',a,', og kom tilbake hit.'));
   }
 }
@@ -338,7 +355,7 @@ $('search').onsubmit=e=>{e.preventDefault();find();$('q').blur()};
 const PLAY='M6 2.5v19L21 12z',PAUSE='M5 3h5v18H5zM14 3h5v18h-5z';
 const setPic=(img,url)=>{if(!url)img.removeAttribute('src');else if(img.getAttribute('src')!==url)img.src=url};
 function update(next){
-  state=next;stateAt=Date.now();$('bar').hidden=!state;mark();
+  state=next;stateAt=Date.now();tell();$('bar').hidden=!state;mark();
   if(!state){if(location.hash==='#now')leaveBig();return}
   const {name,artist,album,images,paused,duration,shuffle,remote}=state;
   const large=images.reduce((a,b)=>!a||(b.width||0)>(a.width||0)?b:a,null),url=large&&large.url;
@@ -381,7 +398,7 @@ function tint(url){
 let polling;
 async function poll(){
   clearTimeout(polling);
-  if(document.hidden||!store.get('refresh'))return;
+  if(hidden()||!store.get('refresh'))return;
   let wait=5000;
   if(!here)try{
     const s=await api('/me/player?additional_types=track,episode');
@@ -394,6 +411,8 @@ async function poll(){
   clearTimeout(polling);polling=setTimeout(poll,wait);
 }
 document.addEventListener('visibilitychange',()=>{poll();awake()});
+/* Startsiden sender «front» når den viser eller skjuler denne siden. */
+addEventListener('front',()=>{poll();awake();touched()});
 async function command(local,method,path,params){
   if(here){player.activateElement();return local()}
   try{await control(method,path,params);setTimeout(poll,500)}catch(e){toast(e.message)}
@@ -412,12 +431,12 @@ const showBig=()=>{if(state&&location.hash!=='#now'){openedHere=true;location.ha
 const leaveBig=()=>{if(openedHere)history.back();else location.hash=''};
 $('now').onclick=showBig;$('now').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showBig()}};
 $('close').onclick=leaveBig;
-const touched=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(state&&!state.paused&&!document.hidden)showBig();touched()},IDLE_MS)};
+const touched=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(state&&!state.paused&&!hidden())showBig();touched()},IDLE_MS)};
 for(const n of ['pointerdown','keydown','wheel'])addEventListener(n,touched,{passive:true});
 document.addEventListener('scroll',touched,{capture:true,passive:true});touched();
 /* Skjermen holdes på så lenge den store visningen er åpen og musikken går. */
 async function awake(){
-  const want=!!state&&!state.paused&&location.hash==='#now'&&!document.hidden;
+  const want=!!state&&!state.paused&&location.hash==='#now'&&!hidden();
   if(want&&!lock&&navigator.wakeLock){
     lock=navigator.wakeLock.request('screen').then(l=>{l.onrelease=()=>lock=null;return l}).catch(()=>{lock=null});
   }else if(!want&&lock){const l=await lock;lock=null;if(l)l.release()}
@@ -425,20 +444,22 @@ async function awake(){
 
 window.onSpotifyWebPlaybackSDKReady=()=>{
   player=new Spotify.Player({name:'Nettbrettet',volume:1,getOAuthToken:cb=>token().then(cb).catch(()=>{shown=null;render()})});
-  player.addListener('ready',e=>deviceId=e.device_id);
+  player.addListener('ready',e=>{deviceId=e.device_id;resume()});
   player.addListener('not_ready',()=>{deviceId=null;toast('Mistet forbindelsen')});
   for(const n of ['initialization_error','authentication_error','account_error','playback_error'])player.addListener(n,e=>toast(e.message));
-  player.addListener('autoplay_failed',()=>toast('Trykk på spill for å starte lyden'));
+  player.addListener('autoplay_failed',()=>{if(parent.startFailed)parent.startFailed();toast('Trykk på spill for å starte lyden')});
   player.addListener('player_state_changed',s=>{
     const c=s&&s.track_window.current_track;here=!!c;
-    if(!c)return poll();
+    if(!c){tell();return poll()}
     update({name:c.name,artist:names(c.artists),album:c.album.name||'',images:c.album.images||[],uris:[c.uri,c.linked_from&&c.linked_from.uri],
-      paused:s.paused,position:s.position,duration:s.duration,shuffle:s.shuffle,remote:''});
+      paused:s.paused,position:s.position,duration:s.duration,shuffle:s.shuffle,remote:'',
+      /* Bare lister og album kan startes på en bestemt sang. Ellers starter sangen alene. */
+      again:/^spotify:(playlist|album):/.test(s.context&&s.context.uri)?{context_uri:s.context.uri,offset:{uri:c.uri}}:{uris:[c.uri]}});
   });
   player.connect();
 };
 /* Musikken stopper når siden forlates, og siden starter på nytt hvis nettleseren henter den fram igjen. */
-addEventListener('pagehide',()=>{if(player)player.disconnect()});
+addEventListener('pagehide',()=>{here=false;tell();if(player)player.disconnect()});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 if(location.hash==='#now')history.replaceState(null,'',location.pathname);
 render();

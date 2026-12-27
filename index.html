@@ -5,6 +5,8 @@
 <script>
 /* Spotify sender innloggingssvaret til denne adressen. Det hører til jukeboksen. */
 if(/[?&](code|error)=/.test(location.search))location.replace('jukebox.html'+location.search);
+/* Fast adresse, så lenkene «./#» og «./#radio» inne i radio- og musikksiden ikke laster startsiden på nytt og stopper lyden. */
+else if(/^\?side=/.test(location.search)||location.pathname.endsWith('/index.html'))history.replaceState(null,'','./'+location.hash);
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1a151e">
@@ -33,10 +35,10 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #temps h2{font-size:15px;font-weight:500;line-height:1.3;text-align:center;margin-bottom:8px;color:#ae9ca7}
 /* Store tall, så temperaturen kan leses på avstand. */
 #temps div{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(8px,1vw,14px)}
-#temps p{flex:1 1 0;min-width:clamp(100px,17vw,170px);max-width:270px;padding:6px 8px 8px;border-radius:16px;background:#26202bd9;text-align:center}
-#temps span,#temps small{display:block;font-size:clamp(15px,2.6vmin,22px);font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#temps b{display:block;font-weight:600;font-size:clamp(34px,min(9vh,5.6vw),92px);line-height:1.18}
-#temps small{font-size:14px;font-weight:400;color:#ae9ca7}
+#temps p{flex:1 1 0;min-width:clamp(100px,17vw,170px);max-width:220px;padding:5px 8px 6px;border-radius:16px;background:#26202bd9;text-align:center}
+#temps span,#temps small{display:block;font-size:clamp(14px,2.1vmin,18px);font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#temps b{display:block;font-weight:600;font-size:clamp(28px,min(6.8vh,4.3vw),70px);line-height:1.15}
+#temps small{font-size:13px;font-weight:400;color:#ae9ca7}
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
 #lines{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 12px;margin:8px 16px 0;pointer-events:none}
 #lines:not(:has(>:not(:empty))){display:none}
@@ -57,8 +59,32 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .soft{font-size:13px;font-weight:400;fill:#ae9ca7}
 #forecast .row{text-anchor:start}
 #forecast .wet{font-size:12px;fill:#a9d2f0}
+/* Sidene ligger over startsiden. Radio og musikk skjules med visibility, så de er som før når de hentes fram. */
+iframe{position:fixed;inset:0;z-index:2;width:100%;height:100%;border:0;background:#1a151e}
+iframe[hidden]{visibility:hidden}
+html:has(iframe:not([hidden])){overflow:hidden}
+/* Nede til venstre, utenfor flyten, så grafen beholder plassen sin. Smale skjermer har bare plass på linjen med lenkene. */
+body{position:relative}
+#sound{position:absolute;left:12px;bottom:8px;display:flex;align-items:center;gap:10px;max-width:calc(50vw - 462px)}
+#sound[hidden]{display:none}
+#stop{flex:none;width:52px;height:52px;padding:16px;border:0;border-radius:50%;background:#e2d4d0;color:#1a151e;cursor:pointer}
+#stop:disabled{opacity:.5}
+#stop svg{display:block;width:20px;height:20px;fill:currentColor}
+#sound a{min-width:0;padding:12px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500;color:inherit;text-decoration:none}
+#sound :focus-visible{outline:2px solid #e2d4d0;outline-offset:3px}
 /* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
 #more{align-self:center;display:flex}
+@media (max-width:1199px){
+  #more{min-height:48px;align-items:center}
+  #sound{bottom:2px;max-width:calc(50vw - 112px)}
+  #stop{width:44px;height:44px;padding:12px}
+}
+@media (max-width:599px){#sound a{display:none}}
+/* På de andre sidene: bare et dempet ikon. */
+.away #sound{position:fixed;z-index:3;left:10px;bottom:10px}
+.away #sound a{display:none}
+.away #stop{width:44px;height:44px;padding:13px;background:#4a3c50;color:#e2d4d0;box-shadow:0 2px 10px #0006}
+.away #stop svg{width:18px;height:18px}
 #more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -70,20 +96,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <main id="pages"></main>
-<nav id="more"><a href="enheter.html">Andre enheter</a><a href="kilder.html">Kilder</a></nav>
+<nav id="more"><a href="#enheter">Andre enheter</a><a href="#kilder">Kilder</a></nav>
 </div>
+<div id="sound" hidden><button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="stopIcon"/></svg></button><a id="playing"></a></div>
 <div id="hint" role="status"></div>
 <script src="tibber.js?v=2"></script>
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
 const PAGES=[
   {name:'Jukebox',href:'jukebox.html',image:'hjem-jukebox.svg'},
-  {name:'Radio',href:'radio.html',image:'hjem-radio.svg'},
-  {name:'Musikk',href:'spotify.html',image:'hjem-musikk.svg'},
-  {name:'Nyheter',href:'nyheter.html',image:'hjem-nyheter.svg'},
-  {name:'Strøm',href:'strom.html',image:'hjem-strom.svg'},
-  {name:'Trafikk',href:'trafikk.html',image:'hjem-trafikk.svg'},
-  {name:'Torrents',href:'torrents.html',image:'hjem-torrents.svg'}
+  {name:'Radio',href:'#radio',image:'hjem-radio.svg'},
+  {name:'Musikk',href:'#musikk',image:'hjem-musikk.svg'},
+  {name:'Nyheter',href:'#nyheter',image:'hjem-nyheter.svg'},
+  {name:'Strøm',href:'#strom',image:'hjem-strom.svg'},
+  {name:'Trafikk',href:'#trafikk',image:'hjem-trafikk.svg'},
+  {name:'Torrents',href:'#torrents',image:'hjem-torrents.svg'}
 ];
 const $=id=>document.getElementById(id);
 
@@ -92,6 +119,87 @@ for(const p of PAGES){
   a.className='page';a.href=p.href;a.draggable=false;img.src=p.image;img.alt='';t.textContent=p.name;
   a.append(img,t);$('pages').append(a);
 }
+/* Sidene åpnes i en ramme over startsiden, så radio og musikk fortsetter når man bytter side. Bare jukeboksen åpnes for seg selv
+   og stopper lyden, siden den har sin egen spiller.
+   Øk ?v= når radio.html eller spotify.html endres, ellers kan nettleseren vise den gamle i opptil ti minutter. */
+const FRAMES={'#radio':'radio.html?v=1','#musikk':'spotify.html?v=1'};
+/* sound er det som høres nå, last er det som sist hørtes (huskes på enheten), og starting er det som er på vei til å starte. */
+/* frame er radio eller musikk, og blir stående skjult. side er en av de andre sidene, og fjernes når den lukkes. */
+const SIDES=['nyheter','strom','trafikk','torrents','enheter','kilder'];
+let frame=null,side=null,away=false,sound=null,starting=null,last=null,quiet,late;
+try{last=JSON.parse(localStorage.getItem('last_sound'))}catch(e){}
+if(!last||!FRAMES[last.page])last=null;
+function closeFrame(){const old=frame;frame=null;if(old)old.remove()}
+function openFrame(page,hidden){
+  closeFrame();
+  frame=document.createElement('iframe');frame.id='frame';frame.dataset.page=page;frame.hidden=hidden;frame.title=page==='#radio'?'Radio':'Musikk';
+  frame.allow='autoplay; encrypted-media; fullscreen; screen-wake-lock';frame.src=FRAMES[page];document.body.append(frame);
+}
+/* En stoppet radio lukkes, så den starter sist brukte kanal når den åpnes igjen. Musikken blir stående, klar til å fortsette. */
+function tidy(){if(frame&&frame.hidden&&!sound&&frame.dataset.page==='#radio')closeFrame()}
+function openSide(name){
+  side=document.createElement('iframe');side.dataset.page='#'+name;side.title=name;side.allow='geolocation; clipboard-write; fullscreen; screen-wake-lock';
+  side.onload=e=>{
+    const doc=e.target.contentDocument;if(!doc)return;
+    /* Plass til stoppknappen under det nederste på siden. */
+    doc.body.style.paddingBottom='72px';
+    doc.addEventListener('click',sideLink,true);
+  };
+  side.src=name+'.html';document.body.append(side);
+}
+/* Lenker til våre egne sider bytter ramme. Andre nettsteder åpnes som før, men i ny fane når noe spilles, så lyden ikke stopper. */
+function sideLink(e){
+  const a=e.target.closest('a[href]');if(!a||a.target)return;
+  const to=new URL(a.href),home=new URL('./',location),name=to.href.startsWith(home.href)&&to.pathname.slice(home.pathname.length).replace('.html','');
+  if(name===''||SIDES.includes(name)){e.preventDefault();location.hash=name;return}
+  a.target=sound&&/^http/.test(to.protocol)?'_blank':'_top';
+  setTimeout(()=>a.removeAttribute('target'));
+}
+function showFrame(){
+  const page=location.hash,open=!!FRAMES[page],name=SIDES.find(n=>'#'+n===page),was=away;
+  away=open||!!name;
+  $('home').inert=away;document.body.classList.toggle('away',away);
+  if(side&&side.dataset.page!==page){side.remove();side=null}
+  if(name&&!side)openSide(name);
+  if(open&&(!frame||frame.dataset.page!==page))openFrame(page,false);
+  else if(frame&&frame.hidden===open){
+    frame.hidden=!open;tidy();
+    if(frame)frame.contentWindow.dispatchEvent(new Event('front'));
+  }
+  showSound();
+  /* Oppsettet kan være endret på siden vi kommer fra. Målingen av strøm er bare i gang når den vises. */
+  if(away&&!was){usage.stop();$('usage').replaceChildren()}
+  if(was&&!away){loadAll();usage.start()}
+}
+/* Kalles av siden i rammen: hva som høres nå, hvordan det stoppes, og det siden trenger for å starte det igjen. Uten navn er det stille. */
+window.nowPlaying=(name,stop,again)=>{
+  sound=name?{stop}:null;
+  if(sound&&frame){
+    starting=null;last={page:frame.dataset.page,name,again};
+    try{localStorage.setItem('last_sound',JSON.stringify(last))}catch(e){}
+  }
+  tidy();
+  /* Mellom to sanger er det stille et øyeblikk. Da skal ikke linjen blinke. */
+  clearTimeout(quiet);
+  if(sound)showSound();else quiet=setTimeout(showSound,1500);
+};
+/* Siden i rammen spør om den skal starte noe med en gang. */
+window.toStart=()=>starting;
+/* Får vi ikke startet lyden, åpnes siden, så man ser hvorfor. */
+window.startFailed=()=>{if(!starting)return;const page=starting.page;starting=null;showSound();location.hash=page};
+function showSound(){
+  clearTimeout(quiet);if(!starting)clearTimeout(late);
+  /* Radio- og musikksiden har egne knapper. På de andre sidene er knappen bare framme når noe spilles. */
+  $('sound').hidden=!last||!!FRAMES[location.hash]||away&&!sound&&!starting;
+  if(last){$('playing').textContent=last.name;$('playing').href=last.page}
+  $('stop').disabled=!!starting;$('stop').setAttribute('aria-label',starting?'Starter':sound?'Stopp':'Spill');
+  $('stopIcon').setAttribute('d',sound?'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z':'M6 2.5v19L21 12z');
+}
+$('stop').onclick=()=>{
+  if(sound){sound.stop();sound=null;return showSound()}
+  starting=last;showSound();late=setTimeout(startFailed,15e3);
+  if(frame&&frame.dataset.page===last.page&&frame.contentWindow.resume)frame.contentWindow.resume();else openFrame(last.page,true);
+};
 let hintTimer;
 const hint=t=>{$('hint').textContent=t;$('hint').classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').classList.remove('show'),1500)};
 document.oncontextmenu=e=>e.preventDefault();
@@ -111,10 +219,11 @@ const saved=k=>{try{return JSON.parse(store.get(k))}catch(e){return null}};
 let inside=saved('temp_inside'),outside=saved('weather_full'),outsideFailed=false,outsideRetry;
 function takeLink(){
   const m=location.hash.match(/^#temp=([\w-]{43})&sted=(-?\d+\.?\d*),(-?\d+\.?\d*)$/);
-  if(!m)return;
+  if(!m)return false;
   store.set('temp_key',m[1]);store.set('temp_place',m[2]+','+m[3]);
   history.replaceState(null,'',location.pathname);
   hint('Temperaturen er koblet til');
+  return true;
 }
 const el=(tag,text,...children)=>{const e=document.createElement(tag);e.textContent=text;e.append(...children);return e};
 const degrees=(n,decimals)=>(+n.toFixed(decimals)+0).toLocaleString('nb-NO')+'°';
@@ -299,11 +408,11 @@ function readForecast(place,expires,body){
 const loadTemps=()=>{for(const load of [loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
 const loadMeasured=()=>loadInside().catch(()=>{}).then(showTemps),loadAll=()=>{loadMeasured();loadTemps()};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
-takeLink();showTemps();loadAll();
-if(!document.hidden)usage.start();
+takeLink();showTemps();loadAll();showFrame();
+if(!document.hidden&&!away)usage.start();
 addEventListener('resize',showTemps);
-addEventListener('hashchange',()=>{takeLink();loadAll()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadAll();usage.start()});
+addEventListener('hashchange',()=>{if(takeLink())loadAll();showFrame()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadAll();if(!away)usage.start()});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 /* PC-en sender nye målinger hvert femte minutt. Vi spør litt oftere, så de vises raskt. */
 setInterval(()=>{if(!document.hidden)loadMeasured()},3*MINUTE);
