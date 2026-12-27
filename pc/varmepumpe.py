@@ -90,6 +90,10 @@ BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
 STRONG_FAN, STRONG_FROM, STRONG_UNTIL, STRONG_FOR = "MEDIUM_HIGH", 2.5, 1.5, 1800
 # Så mange grader kan pumpen settes forbi ønsket romtemperatur for å varme eller kjøle mer, og så mange andre veien.
 MORE, LESS = 6, 2
+# Så mye over ønsket romtemperatur må pumpen minst stå for å holde varmen, til tjenesten har erfart noe annet.
+HEAT_LEAD = 2
+# Har rommet holdt seg så lenge med samme innstilling, huskes forskjellen til neste gang.
+HELD_FOR = 3 * 3600
 AUTO_MAX = {"HEAT": 28, "COOL": 30}
 # Huben kan vise en død sensor som tilkoblet. Står alt helt stille så lenge, stoler vi ikke på den.
 OLD_READING, FROZEN_READING = 1200, 6 * 3600
@@ -278,10 +282,15 @@ def limits(mode, target):
     return max(MIN_DEGREES, round(target) - below), min(AUTO_MAX[mode], round(target) + above)
 
 
-def first_setpoint(mode, target, room, pump_reads):
-    """Pumpens føler viser noe annet enn Tapo, så forskjellen legges til med en gang."""
+def first_setpoint(mode, target, room, pump_reads, held=None):
+    """held er forskjellen som holdt sist. Ellers brukes det pumpens føler viser for mye, ved varme minst HEAT_LEAD."""
+    lead = held
+    if lead is None:
+        lead = 0 if pump_reads is None else pump_reads - room
+        if mode == "HEAT":
+            lead = max(HEAT_LEAD, lead)
     low, high = limits(mode, target)
-    return max(low, min(high, int(target + (pump_reads - room) + 0.5)))
+    return max(low, min(high, int(target + lead + 0.5)))
 
 
 def left(mode, target, room, earlier):
@@ -328,6 +337,8 @@ class Room:
         self.target = saved.get("target")
         self.last_target = {**USUAL_ROOM, **saved.get("last_target", {})}
         self.mode = saved.get("mode")
+        # Per modus: hvor langt fra ønsket temperatur pumpen sto da rommet holdt seg.
+        self.held = saved.get("held", {})
         self.fan_auto = saved.get("fan_auto", False)
         # Under «Raskere varme»: viften som gjaldt før, og når den begynte.
         self.boost = saved.get("boost")
@@ -337,7 +348,7 @@ class Room:
         self.note = saved.get("note", "")
 
     def save(self):
-        names = ("target", "mode", "last_target", "fan_auto", "boost", "sent", "too_weak", "note")
+        names = ("target", "mode", "last_target", "held", "fan_auto", "boost", "sent", "too_weak", "note")
         ROOM_STATE.write_text(json.dumps({name: getattr(self, name) for name in names}))
 
     async def read(self, session):
@@ -556,6 +567,9 @@ class Pump:
                 return
             if time.time() - max(room.changed_at("temperature"), room.changed_at("fan")) < STEP_EVERY:
                 return
+            if abs(self.missing(now)) < CLOSE_ENOUGH and time.time() - room.changed_at("temperature") > HELD_FOR:
+                room.held[room.mode] = room.sent["temperature"]["value"] - room.target
+                room.save()
             # Pumpens temperatur og viften bytter på å prøve, så ikke bare den ene drives til topps.
             tries = [self.adjust_setpoint, self.adjust_fan]
             if room.changed_at("temperature") > room.changed_at("fan"):
@@ -629,12 +643,11 @@ class Pump:
         now, pump_reads = room.temperature(), self.device.ac_indoor_temperature
         if now is None:
             raise Refused("Mangler en fersk måling fra Tapo-sensoren.")
-        wanted = self.device.ac_temperature if pump_reads is None else first_setpoint(mode, target, now, pump_reads)
-        low, high = limits(mode, target)
+        wanted = first_setpoint(mode, target, now, pump_reads, room.held.get(mode))
         started = room.target is None
         room.target, room.mode, room.last_target[mode] = target, mode, target
         room.note = ""
-        await self.move("temperature", max(low, min(high, wanted)))
+        await self.move("temperature", wanted)
         if started:
             await self.start_fan()
         room.save()
