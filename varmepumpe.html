@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<meta name="robots" content="noindex">
+<title>Varmepumpe</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif;touch-action:manipulation}
+header,main{max-width:900px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{font-size:18px;font-weight:600;margin-bottom:10px}
+[hidden]{display:none!important}
+section{margin-bottom:16px;padding:18px 20px;border-radius:16px;background:#26202bd9}
+.soft{color:#ae9ca7}
+#degrees{display:flex;align-items:center;justify-content:center;gap:clamp(20px,7vw,56px)}
+#degrees b{min-width:2.3em;font-size:clamp(64px,17vw,104px);font-weight:600;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+#degrees button{width:76px;height:76px;border-radius:50%;padding:22px}
+#degrees svg{display:block;width:32px;height:32px;fill:currentColor}
+#temperature p{text-align:center}
+#how{display:flex;gap:6px;margin-bottom:16px;padding:5px;border-radius:32px;background:#1a151e}
+#how button{flex:1;padding:0 8px;background:none}
+#how button[aria-pressed=true]{background:#65516c}
+/* Målingene, i samme stil som på startsiden */
+#rooms,#pump{display:flex;flex-wrap:wrap;gap:10px 0;text-align:center}
+#rooms p,#pump p{flex:1 1 0;min-width:84px}
+#rooms span,#rooms small,#pump span{display:block;font-size:15px;color:#ae9ca7}
+#rooms b,#pump b{display:block;font-size:30px;font-weight:600;line-height:1.25}
+#rooms .own span{color:#e2d4d0;font-weight:600}
+h2 small{font-size:14px;font-weight:400;color:#ae9ca7}
+.choices{display:flex;flex-wrap:wrap;gap:10px}
+button,.button{min-height:52px;padding:0 20px;border:0;border-radius:26px;background:#352b3a;color:#e2d4d0;font:500 17px system-ui,sans-serif;cursor:pointer}
+.choices button{flex:1 1 auto;min-width:56px}
+button[aria-pressed=true]{background:#65516c}
+/* Styrken viften har nå, når PC-en velger den */
+.now{box-shadow:inset 0 0 0 2px #65516c}
+button:active{background:#4a3c50}
+button:disabled{opacity:.45;cursor:default}
+#boost{display:block;width:min(100%,400px);margin:14px auto 8px;padding:10px 20px}
+#start{display:block;width:min(100%,400px);margin:14px auto 8px;background:#65516c}
+#boost span,#boost small{display:block}
+#boost small{font-size:14px;font-weight:400;color:#ae9ca7}
+#boost[aria-pressed=true] small{color:#e2d4d0}
+/* Sendt, men ikke bekreftet av pumpen ennå */
+.waiting{opacity:.55}
+#swing{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+#swing button{min-width:0;padding:10px 4px;border-radius:16px;font-size:14px}
+#swing svg{display:block;width:48px;height:48px;margin:0 auto 4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#swing .ray{opacity:.35}
+#swing .strong{stroke-width:2.6}
+#swing .box{fill:currentColor;stroke:none}
+#message{min-height:1.45em;text-align:center}
+#offline div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.button{display:inline-flex;align-items:center;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+@media(max-width:600px){#degrees{gap:8px}#degrees b{font-size:58px}#degrees button{width:64px;height:64px;padding:16px}body{padding:14px}section{padding:14px;margin-bottom:12px}button{padding:0 14px}}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+</style>
+</head>
+<body>
+<header>
+<a id="home" href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1>Varmepumpe</h1>
+</header>
+<main>
+<section id="offline">
+<h2 id="problem">Kobler til PC-en</h2>
+<p id="help" class="soft">Spør nettleseren om tilgang til enheter på nettverket, trykk Tillat.</p>
+<div id="ways" hidden><button id="again">Prøv igjen</button><a id="direct" class="button" style="background:#4a3c50">Åpne rett fra PC-en</a></div>
+</section>
+<div id="controls" hidden>
+<section id="temperature">
+<div id="how"><button id="byRoom">Etter Tapo</button><button id="byPump">Etter pumpen</button></div>
+<div id="degrees">
+<button id="colder" aria-label="Kaldere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500h16v3H4z"/></svg></button>
+<b id="wanted"></b>
+<button id="warmer" aria-label="Varmere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z"/></svg></button>
+</div>
+<p id="mode" class="soft"></p>
+<button id="start">Start</button>
+<button id="boost"><span>Raskere varme</span><small>Vifte 3 til ønsket temperatur er nådd. Er det veldig kaldt, 4 den første timen</small></button>
+<p id="message" class="soft" role="status"></p>
+</section>
+<section><h2>Tapo <small id="measured"></small></h2><div id="rooms"></div></section>
+<section><h2>Varmepumpen <small id="reported"></small></h2><div id="pump"></div></section>
+<section><h2>Vifte</h2><div id="fan" class="choices"></div></section>
+<section><h2>Swing</h2><div id="swing" class="choices"></div></section>
+</div>
+</main>
+<script>
+/* PC-en hjemme (pc/varmepumpe.py) snakker med pumpen. Adressen er den samme som i torrents.html, og kan bare nås hjemmefra.
+   Chrome lar denne siden snakke med PC-en når man har trykket Tillat. Firefox gjør ikke det, og da åpnes samme side rett fra PC-en. */
+const PC='http://192.168.50.146:8767/';
+const local=location.protocol==='http:',base=local?'./':PC;
+const SITE='https://toralfarsvoll-star.github.io/jukebox/';
+const FANS=[['AUTO','Auto'],['QUIET','Stille'],['LOW','1'],['MEDIUM_LOW','2'],['MEDIUM','3'],['MEDIUM_HIGH','4'],['HIGH','5']];
+const SWINGS={OFF:'Av',SWING_VERTICAL:'Opp og ned',SWING_HORIZONTAL:'Side til side',SWING_VERTICAL_AND_HORIZONTAL:'Begge veier',FIXED_1:'Fast 1',FIXED_2:'Fast 2',FIXED_3:'Fast 3',FIXED_4:'Fast 4',FIXED_5:'Fast 5'};
+/* Tegninger som i appen: pumpen sett fra siden (opp og ned, faste stillinger) eller forfra (side til side). */
+const RAYS=['M22 9H4','M22 12 5 18','M23 14 9 28','M25 15 18 32','M28 15V33'];
+const ARROWS={up:'M8 13 21 27M8 13l1 6M8 13l6 1M21 27l-1-6M21 27l-6-1',side:'M5 26q13 8 26 0M5 26l5-2M5 26l2 5M31 26l-5-2M31 26l-2 5',both:'M18 14V24M18 14l-3 3M18 14l3 3M18 24l3-3M18 24l-3-3'};
+function swingIcon(name){
+  const fixed=/^FIXED_(\d)/.exec(name),front=/HORIZONTAL/.test(name),line=(d,cls)=>'<path class="'+cls+'" d="'+d+'"/>';
+  const body=front?line('M10 13 4 23M14 13l-3 9M22 13l3 9M26 13l6 10','ray')+line(ARROWS.side,'strong')+(/VERTICAL_AND/.test(name)?line(ARROWS.both,'strong'):''):
+    RAYS.map((d,i)=>line(d,fixed&&+fixed[1]===i+1?'strong':'ray')).join('')+(name==='SWING_VERTICAL'?line(ARROWS.up,'strong'):name==='OFF'?line('M6 8 26 30','strong'):'');
+  return '<svg viewBox="0 0 36 36" aria-hidden="true">'+(front?'<path class="box" d="M3 3H33V10H3Z"/>':'<path class="box" d="M25 3H34V12H28Q25 12 25 9Z"/>')+body+'</svg>';
+}
+const $=id=>document.getElementById(id);
+const el=(tag,text,...children)=>{const e=document.createElement(tag);e.textContent=text;e.append(...children);return e};
+const number=n=>n===null||n===undefined?'–':n.toLocaleString('nb-NO')+'°';
+const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+$('direct').href=PC;$('direct').hidden=local;
+if(local)$('home').href=SITE;
+
+/* state er alltid det pumpen selv har meldt. waiting er det vi har sendt, til pumpen melder det samme. Vi sender aldri om igjen. */
+/* follow: temperaturen gjelder rommet, målt av Tapo, og PC-en justerer pumpen etter den. Ellers gjelder den pumpens egen føler. */
+let follow=null,state=null,waiting={},failed='',busy=false,lastRoom,timer,sendTimer;
+async function ask(path,body){
+  const options={cache:'no-store',signal:AbortSignal.timeout(body?15e3:state?6e3:60e3)};
+  if(!local)options.targetAddressSpace='local';
+  if(body)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(base+path,options),answer=await r.json();
+  if(!r.ok)throw Object.assign(new Error(answer.error),{told:true});
+  return answer;
+}
+async function load(){
+  clearTimeout(timer);
+  if(busy||document.hidden)return;
+  busy=true;
+  try{
+    state=await ask('status');
+    if(follow===null||!('room' in waiting)&&!('temperature' in waiting)&&state.room!==lastRoom)follow=state.room!==null;
+    lastRoom=state.room;
+    for(const [field,w] of Object.entries(waiting)){
+      if(state[field]===w.value&&w.sent)delete waiting[field];
+      else if(w.sent&&Date.now()-w.sent>25e3){delete waiting[field];failed='Pumpen har ikke bekreftet endringen. Her står det den sist meldte.'}
+    }
+  }catch(e){state=null;waiting={};clearTimeout(sendTimer)}
+  busy=false;render();
+  /* Tettere mens vi venter på pumpen. Uten kontakt venter vi på «Prøv igjen», så nettleseren ikke maser om tilgang. */
+  if(state)timer=setTimeout(load,state.pending||Object.keys(waiting).length?1000:4000);
+}
+async function change(field,value){
+  const w=waiting[field]={value};failed='';render();
+  try{await ask('endre',{[field]:value});w.sent=Date.now()}
+  catch(e){if(waiting[field]===w)delete waiting[field];failed=e.told?e.message:'Fikk ikke svar fra PC-en. Endringen er kanskje ikke sendt.'}
+  load();render();
+}
+const field=()=>follow?'room':'temperature';
+/* Er ingen romtemperatur valgt, vises den forrige som forslag til man trykker Start. */
+function shown(){
+  const f=field();
+  if(waiting[f])return waiting[f].value;
+  if(!follow||state.room!==null)return state[f];
+  return state.suggested;
+}
+function step(n){
+  const f=field(),[low,high,size]=follow?[state.roomMin,state.roomMax,.5]:[state.min,state.max,1];
+  const now=shown(),value=Math.max(low,Math.min(high,now+n*size));
+  if(value===now)return;
+  /* Flere raske trykk blir til én endring. */
+  waiting[f]={value};failed='';render();
+  clearTimeout(sendTimer);sendTimer=setTimeout(()=>change(f,value),900);
+}
+function choose(room){
+  if(follow===room)return;
+  clearTimeout(sendTimer);delete waiting.room;delete waiting.temperature;
+  follow=room;failed='';
+  /* Å slutte å følge rommet virker med en gang. Å begynne krever at man velger temperatur. */
+  if(!room&&state.room!==null)change('room',null);else render();
+}
+function choices(field,list){
+  const now=waiting[field]?waiting[field].value:state[field];
+  /* Knappene beholdes mellom oppdateringene, så et trykk ikke går tapt. */
+  if($(field).children.length!==list.length)$(field).replaceChildren(...list.map(([value,name])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=name;b.value=value;
+    if(field==='swing')b.insertAdjacentHTML('afterbegin',swingIcon(value));
+    b.onclick=()=>value==='PC'?change('fan_auto',true):change(field,value);return b;
+  }));
+  for(const b of $(field).children){
+    const auto=field==='fan'&&!waiting.fan&&(!!waiting.fan_auto||state.fan_auto),on=auto?b.value==='PC':b.value===now;
+    b.setAttribute('aria-pressed',on);b.classList.toggle('waiting',on&&!!(waiting[field]||auto&&waiting.fan_auto));b.disabled=!state.on;
+    b.classList.toggle('now',auto&&b.value===now);
+  }
+}
+function render(){
+  const ready=!!state&&state.connected;
+  $('offline').hidden=ready;$('controls').hidden=!ready;
+  if(!ready){
+    $('problem').textContent=state?state.problem:'Får ikke kontakt med PC-en';
+    $('help').textContent=state?'PC-en svarer, men har ikke kontakt med pumpen. Toshiba-appen kan virke likevel.':
+      local?'Er PC-en på?':'Er PC-en på, og er du på hjemmenettet? Sa du nei til tilgang til enheter på nettverket, kan du åpne siden rett fra PC-en.';
+    $('ways').hidden=false;$('direct').hidden=local||!!state;
+    return;
+  }
+  const now=shown(),f=field(),low=follow?state.roomMin:state.min,high=follow?state.roomMax:state.max;
+  const fixed=now===null||(follow?!state.heating:!state.on||state.frost||state.mode==='bare vifte');
+  $('byRoom').setAttribute('aria-pressed',follow);$('byPump').setAttribute('aria-pressed',!follow);
+  const off=follow&&state.room===null&&!waiting.room;
+  $('wanted').textContent=number(now);$('wanted').classList.toggle('waiting',!!waiting[f]||off);
+  $('colder').disabled=fixed||now<=low;$('warmer').disabled=fixed||now>=high;
+  $('mode').textContent=!state.on?'Pumpen er av. Slå den på i appen.':
+    state.frost?'Pumpen står på 8 °C i appen.':
+    follow&&!state.heating?'Pumpen må stå på varme for å styres etter Tapo.':
+    follow&&!state.trusted?'Mangler en fersk måling fra Tapo-sensoren.':
+    off?'Forslag til temperatur i rommet. Ikke startet ennå.':
+    follow?'Ønsket temperatur målt i '+state.sensor+'. PC-en justerer pumpen.':'Ønsket temperatur på pumpen';
+  $('message').textContent=failed||(Object.keys(waiting).length?'Venter på pumpen':state.note);
+  $('measured').textContent=state.measured?'målt kl. '+clock(state.measured):'ingen målinger';
+  $('rooms').replaceChildren(...state.sensors.map(s=>{
+    const p=el('p','',el('span',s.name),el('b',number(s.temperature)),el('small',s.humidity+' % fukt'));
+    p.classList.toggle('own',s.name===state.sensor);return p;
+  }));
+  $('reported').textContent='meldt kl. '+clock(state.updated);
+  const facts=[['Status',state.on?state.mode:'av'],['Innstilt',number(state.temperature)],['Føler inne',number(state.indoor)],['Føler ute',number(state.outdoor)]];
+  $('pump').replaceChildren(...facts.map(([name,value])=>el('p','',el('span',name),el('b',value))));
+  $('start').hidden=!off;$('start').disabled=fixed;$('start').textContent='Start med '+number(now);
+  const boost=waiting.boost?waiting.boost.value:state.boost;
+  $('boost').hidden=!follow||state.room===null;$('boost').disabled=!state.heating;
+  $('boost').setAttribute('aria-pressed',boost);$('boost').classList.toggle('waiting',!!waiting.boost);
+  choices('fan',state.room===null?FANS:[['PC','PC-en velger (1–3)'],...FANS]);choices('swing',state.swings.map(s=>[s,SWINGS[s]||s]));
+}
+$('byRoom').onclick=()=>choose(true);
+$('byPump').onclick=()=>choose(false);
+$('colder').onclick=()=>step(-1);
+$('warmer').onclick=()=>step(1);
+$('start').onclick=()=>change('room',shown());
+$('boost').onclick=()=>change('boost',!state.boost);
+$('again').onclick=()=>{$('problem').textContent='Kobler til PC-en';load()};
+document.addEventListener('visibilitychange',load);
+load();
+</script>
+</body>
+</html>

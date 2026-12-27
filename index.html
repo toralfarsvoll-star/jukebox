@@ -63,7 +63,7 @@ html:has(iframe:not([hidden])){overflow:hidden}
 /* Linjen nederst er den samme på startsiden og alle de andre sidene: hjem, tilbake, stopp, volum og knappene til sidene. Ingenting flytter seg eller
    skifter størrelse når man bytter side. Sidene slutter over linjen. --n er antall knapper, og settes i skriptet. */
 #nav{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;height:var(--bar);padding:0 10px;background:#1a151e;border-top:1px solid #352b3a}
-html{--link:clamp(44px,(100vw - 240px)/var(--n),76px)}
+html{--link:clamp(40px,(100vw - 240px)/var(--n),76px)}
 /* Midt på skjermen når det er plass. Ellers til høyre for lydknappene. */
 #links{position:absolute;top:0;right:min(50vw - var(--link)*var(--n)/2,100vw - 226px - var(--link)*var(--n));display:flex;height:100%}
 .page{flex:none;width:var(--link);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(10.5px,var(--link)*.18,13px);font-weight:500;line-height:1.1;text-align:center;text-decoration:none;color:#ae9ca7}
@@ -94,7 +94,7 @@ html{--link:clamp(44px,(100vw - 240px)/var(--n),76px)}
   html{--bar:108px;--link:calc((100vw - 8px)/var(--n))}
   #nav{align-items:flex-end;padding-bottom:4px}
   #links{right:4px;height:58px}
-  .page{font-size:min(3vw,13px)}
+  .page{font-size:min(2.7vw,13px)}
   #sound{right:10px;bottom:4px;width:auto}
   body:not(.away) #playing{display:none}
 }
@@ -160,6 +160,7 @@ const PAGES=[
   {name:'Vær',href:'#vaer',image:'hjem-vaer.svg'},
   {name:'Nyheter',href:'#nyheter',image:'hjem-nyheter.svg'},
   {name:'Strøm',href:'#strom',image:'hjem-strom.svg'},
+  {name:'Varme',href:'#varmepumpe',image:'hjem-varme.svg'},
   {name:'Trafikk',href:'#trafikk',image:'hjem-trafikk.svg'},
   {name:'Torrents',href:'#torrents',image:'hjem-torrents.svg'}
 ];
@@ -177,7 +178,7 @@ for(const p of PAGES){
 const FRAMES={'#radio':'radio.html?v=4','#musikk':'spotify.html?v=3'};
 /* sound er det som høres nå, last er det som sist hørtes (huskes på enheten), og starting er det som er på vei til å starte. */
 /* frame er radio eller musikk, og blir stående skjult. side er en av de andre sidene, og fjernes når den lukkes. */
-const SIDES=['vaer','nyheter','strom','trafikk','torrents','enheter','kilder'];
+const SIDES=['vaer','nyheter','strom','varmepumpe','trafikk','torrents','enheter','kilder'];
 let frame=null,side=null,away=false,sound=null,starting=null,last=null,quiet,late;
 try{last=JSON.parse(localStorage.getItem('last_sound'))}catch(e){}
 if(!last||!FRAMES[last.page])last=null;
