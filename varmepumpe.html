@@ -63,11 +63,12 @@ button:disabled{opacity:.45;cursor:default}
 #history h2{margin-bottom:0}
 #history p{min-height:3em;font-size:14px}
 #history p span{display:inline-block;margin-right:14px;white-space:nowrap}
-#history div{position:relative;height:max(300px,calc(100vh - 210px));font-size:12px}
+#history div{position:relative;height:max(400px,calc(100vh - 210px));font-size:12px}
 #history div svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 #history text{fill:#ae9ca7;font-size:1em}
 #history i{display:inline-block;width:16px;margin-right:6px;border-top:2.5px solid #c99a80;vertical-align:middle}
 #history i.wanted{border-top:2px dashed #e2d4d0}
+#history i.setpoint{border-top-color:#b79ac4}
 #history i.outside{border-top-color:#7db4dc}
 #message{min-height:1.45em;text-align:center}
 #offline div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -230,8 +231,8 @@ function showHistory(){
   if(!points.length){svg.replaceChildren();caption.textContent=historyProblem||'Henter målingene';return}
   if(!box.width)return;
   const fan=p=>p.on?(FANS.find(f=>f[0]===p.fan)||[,p.fan])[1]:'av';
-  if(near)caption.replaceChildren(...['Kl. '+clock(near.time),'stue '+number(near.room),'ønsket '+number(near.wanted),'ute '+number(near.outside),'pumpen innstilt '+number(near.temperature),'vifte '+fan(near)].map(t=>el('span',t)));
-  else caption.innerHTML='<span><i></i>Stue</span><span><i class="wanted"></i>Ønsket</span><span><i class="outside"></i>Ute</span>';
+  if(near)caption.replaceChildren(...['Kl. '+clock(near.time),'stue '+number(near.room),'ønsket '+number(near.wanted),'ute '+number(near.outside),'settpunkt '+number(near.temperature),'vifte '+fan(near)].map(t=>el('span',t)));
+  else caption.innerHTML='<span><i></i>Stue</span><span><i class="wanted"></i>Ønsket</span><span><i class="setpoint"></i>Settpunkt</span><span><i class="outside"></i>Ute</span>';
   const u=parseFloat(getComputedStyle(svg).fontSize)/12,W=box.width,H=box.height;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   /* Er loggen ny, vises minst tre timer, så grafen ikke blir en strek i kanten. */
@@ -240,8 +241,8 @@ function showHistory(){
   const text=(px,py,t,anchor)=>'<text x="'+px.toFixed(1)+'" y="'+py.toFixed(1)+'" text-anchor="'+anchor+'">'+t+'</text>';
   /* Mangler det målinger i mer enn et kvarter, brytes linjen. */
   const until=i=>Math.min(i+1<points.length?points[i+1].time:end,points[i].time+15*MINUTE);
-  /* Ovenfra: inne, vifte, ute, klokkeslett. Inne og ute har hver sin skala, så små endringer inne synes. */
-  const space=H-88*u,inside=space*.58,fanTop=24*u+inside+8*u,outTop=fanTop+40*u,bottom=H-24*u;
+  /* Ovenfra: inne, settpunkt, vifte, ute, klokkeslett. De tre grafene har hver sin skala, så små endringer inne synes. */
+  const space=H-120*u,inside=space*.46,setTop=24*u+inside+32*u,setFloor=setTop+space*.2,fanTop=setFloor+8*u,outTop=fanTop+40*u,bottom=H-24*u;
   let marks='';
   function chart(title,field,color,top,floor,least){
     const values=points.flatMap(p=>field==='room'?[p.room,p.wanted]:[p[field]]).filter(v=>v!==null);
@@ -252,8 +253,8 @@ function showHistory(){
     for(let t=Math.ceil(base/every)*every;t<=base+span;t+=every)marks+='<path d="M'+left+' '+y(t)+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".14"/>'+text(left-6*u,y(t)+4*u,t+'°','end');
     let line='',wanted='',last=null,held=null;
     points.forEach((p,i)=>{
-      if(p[field]===null)last=null;
-      else{line+=(last&&p.time-last.time<=15*MINUTE?'L':'M')+x(p.time).toFixed(1)+' '+y(p[field]).toFixed(1);last=p}
+      if(p[field]===null||field==='temperature'&&!p.on)last=null;
+      else{line+=(last&&p.time-last.time<=15*MINUTE?'L':'M')+x(p.time).toFixed(1)+' '+(field==='temperature'&&last&&p.time-last.time<=15*MINUTE?y(last[field]).toFixed(1)+'V':'')+y(p[field]).toFixed(1);last=p}
       if(field==='room'&&p.wanted!==null){
         wanted+=(held===p.time?'L':'M')+x(p.time).toFixed(1)+' '+y(p.wanted).toFixed(1)+'H'+x(until(i)).toFixed(1);held=until(i);
       }
@@ -261,11 +262,13 @@ function showHistory(){
     if(wanted)marks+='<path d="'+wanted+'" fill="none" stroke="#e2d4d0" stroke-width="'+1.5*u+'" stroke-dasharray="'+5*u+' '+4*u+'"/>';
     marks+='<path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="'+2.5*u+'" stroke-linejoin="round" stroke-linecap="round"/>';
     const dot=near||points[points.length-1];
-    if(dot[field]!==null)marks+='<circle cx="'+x(dot.time)+'" cy="'+y(dot[field])+'" r="'+4*u+'" fill="'+color+'" stroke="#26202b" stroke-width="'+2*u+'"/>';
+    if(dot[field]!==null&&(field!=='temperature'||dot.on))marks+='<circle cx="'+x(dot.time)+'" cy="'+y(dot[field])+'" r="'+4*u+'" fill="'+color+'" stroke="#26202b" stroke-width="'+2*u+'"/>';
   }
   if(near)marks+='<path d="M'+x(near.time)+' '+24*u+'V'+bottom+'" stroke="#e2d4d0" stroke-opacity=".5"/>';
   /* Minst tre grader i høyden inne og seks ute, så små endringer ikke ser dramatiske ut. */
   chart('Inne','room','#c99a80',24*u,24*u+inside,3);
+  /* Settpunktet er hele grader og endres i trinn. Står pumpen av, er det ingen linje. */
+  chart('Settpunkt på pumpen','temperature','#b79ac4',setTop,setFloor,3);
   chart('Ute','outside','#7db4dc',outTop,bottom,6);
   /* Viften: ett felt for hver periode med samme styrke. */
   const fans=[];
