@@ -733,6 +733,9 @@ class Pump:
             if not self.connected():
                 raise Refused(self.problem)
             device = self.device
+            if field == "on" and type(value) is bool:
+                # Ønsket romtemperatur huskes. Styringen hviler til pumpen er på igjen.
+                return await self.send(device.set_ac_status(ToshibaAcStatus.ON if value else ToshibaAcStatus.OFF))
             if device.ac_status != ToshibaAcStatus.ON:
                 raise Refused("Pumpen er av.")
             if field == "room":

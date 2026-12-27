@@ -24,6 +24,9 @@ section{margin-bottom:16px;padding:18px 20px;border-radius:16px;background:#2620
 #degrees svg{display:block;width:32px;height:32px;fill:currentColor}
 #temperature p{text-align:center}
 #kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-bottom:14px}
+#power{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;font-size:15px}
+#power svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#power.off{background:#65516c}
 #mode,#how{display:flex;flex-wrap:nowrap;gap:4px;padding:3px;border-radius:24px;background:#1a151e}
 #mode button,#how button{flex:none;min-height:40px;padding:0 16px;font-size:15px;background:none}
 #mode button[aria-pressed=true],#how button[aria-pressed=true]{background:#65516c}
@@ -77,7 +80,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </section>
 <div id="controls" hidden>
 <section id="temperature">
-<div id="kinds"><div id="mode"></div><div id="how"><button id="byRoom">Etter Tapo</button><button id="byPump">Etter pumpen</button></div></div>
+<div id="kinds"><button id="power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.500 6.500a8 8 0 1 0 11 0"/></svg><span></span></button><div id="mode"></div><div id="how"><button id="byRoom">Etter Tapo</button><button id="byPump">Etter pumpen</button></div></div>
 <div id="degrees">
 <button id="colder" aria-label="Kaldere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500h16v3H4z"/></svg></button>
 <b id="wanted"></b>
@@ -203,11 +206,14 @@ function render(){
   }
   const now=shown(),f=field(),low=follow?state.roomMin:state.min,high=follow?state.roomMax:state.max;
   const fixed=now===null||(follow?!state.canFollow:!state.on||state.frost||state.mode==='FAN');
+  const on=waiting.on?waiting.on.value:state.on;
+  $('power').lastElementChild.textContent=on?'Slå av':'Slå på';$('power').classList.toggle('off',!on);
+  $('power').classList.toggle('waiting',!!waiting.on);$('power').disabled=!!waiting.on;
   $('byRoom').setAttribute('aria-pressed',follow);$('byPump').setAttribute('aria-pressed',!follow);
   const off=follow&&state.room===null&&!waiting.room;
   $('wanted').textContent=number(now);$('wanted').classList.toggle('waiting',!!waiting[f]||off);
   $('colder').disabled=fixed||now<=low;$('warmer').disabled=fixed||now>=high;
-  $('about').textContent=!state.on?'Pumpen er av. Slå den på i appen.':
+  $('about').textContent=!state.on?'Pumpen er av.'+(state.room===null?'':' PC-en styrer mot '+number(state.room)+' igjen når den slås på.'):
     state.frost?'Pumpen står på 8 °C i appen.':
     follow&&!state.canFollow?'Pumpen må stå på varme eller kjøling for å styres etter Tapo.':
     follow&&!state.trusted?'Mangler en fersk måling fra Tapo-sensoren.':
@@ -233,6 +239,7 @@ $('byRoom').onclick=()=>choose(true);
 $('byPump').onclick=()=>choose(false);
 $('colder').onclick=()=>step(-1);
 $('warmer').onclick=()=>step(1);
+$('power').onclick=()=>change('on',!state.on);
 $('start').onclick=()=>change('room',shown());
 $('boost').onclick=()=>change('boost',!state.boost);
 $('again').onclick=()=>{$('problem').textContent='Kobler til PC-en';load()};
