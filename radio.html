@@ -40,11 +40,9 @@ a.play{align-content:center}
 #favorites h2{margin-top:0}
 summary{padding:14px 0;font-size:18px;font-weight:600;color:#ae9ca7;cursor:pointer}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e2d4d0;outline-offset:2px}
-#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:20px;padding:14px 20px;background:#26202b;border-top:1px solid #4a3c50}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:10px 20px;background:#26202b;border-top:1px solid #4a3c50}
 #now{font-size:18px;font-weight:600}
 #state{font-size:14px;color:#ae9ca7}
-#stop{width:56px;height:56px;padding:16px;border:0;border-radius:50%;background:#e2d4d0;cursor:pointer}
-#stop svg{fill:#1a151e}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -52,7 +50,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
-<a href="./#" target="_top" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Radio</h1>
 <a class="to" href="./#musikk" target="_top"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Musikk</a>
 <a class="to" href="jukebox.html" target="_top"><img src="hjem-jukebox.svg" alt="">Jukebox</a>
@@ -67,7 +64,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </div>
 </main>
 <div id="bar" hidden>
-<button id="stop" aria-label="Stopp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg></button>
 <div role="status"><div id="now"></div><div id="state"></div></div>
 </div>
 <audio id="audio" preload="none"></audio>
@@ -133,7 +129,9 @@ audio.onplaying=()=>{if(current){$('state').textContent='Direkte';tell(current)}
 audio.onwaiting=()=>{if(current)$('state').textContent='Kobler til …'};
 /* En direktesending har ingen slutt, så «ended» betyr at forbindelsen er brutt. */
 audio.onerror=audio.onended=()=>{if(current){select(null);$('state').textContent='Får ikke kontakt med kanalen. Prøv igjen.'}};
-$('stop').onclick=stop;
+/* Stopp og volum ligger på startsiden, sammen med hjem og tilbake, og vises nederst på alle sidene. */
+window.setSoundVolume=v=>audio.volume=v;
+if(parent.soundVolume)setSoundVolume(parent.soundVolume());
 
 function row(channel,label){
   const c=document.createElement('div'),b=document.createElement(channel.link?'a':'button'),star=document.createElement('button');
