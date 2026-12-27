@@ -62,6 +62,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="all">
 <details><summary>Radio Rock, Radio Norge, P4 og flere</summary><div class="list" id="commercial"></div></details>
 <details><summary>Lokalradio i Rogaland</summary><div class="list" id="local"></div></details>
+<details><summary>For barn</summary><div class="list" id="kids"></div></details>
 <details><summary>NRK</summary><div class="list" id="national"></div></details>
 <details><summary>NRK P1 der du bor</summary><div class="list" id="district"></div></details>
 </div>
@@ -78,7 +79,7 @@ const STREAM='https://lyd.nrk.no/icecast/mp3/high/s0w7hwn47m/';
 const NATIONAL=[
   ['NRK P1','p1'],['NRK P1+','p1pluss'],['NRK P2','p2'],['NRK P3','p3'],['NRK P3 Musikk','p3musikk'],['NRK mP3','mp3'],
   ['NRK Nyheter','nyheter'],['NRK Sport','sport'],['NRK Klassisk','klassisk'],['NRK Jazz','jazz'],['NRK Folkemusikk','folkemusikk'],
-  ['NRK Sápmi','sapmi'],['NRK Radio Super','radio_super','For barn']
+  ['NRK Sápmi','sapmi']
 ];
 const DISTRICT=[
   ['Buskerud','p1_dk13'],['Finnmark','p1_dk2'],['Hordaland','p1_dk8'],['Innlandet','p1_dk14'],['Møre og Romsdal','p1_dk6'],
@@ -95,11 +96,17 @@ const BAUER=[
 /* Kanaler som skal høres i eierens egen spiller. P4-gruppen tillater ikke at strømmene brukes på nettsider uten skriftlig
    avtale (https://www.lydenavradio.no/hjelp/direktelenker-til-vaare-radiokanaler), og de andre oppgir bare sin egen spiller. */
 const LINKS=[
+  ['Fun Kids','https://www.funkidslive.com/player/','Engelsk','kids'],
   ['P4-kanalene','https://www.lydenavradio.no/','P4 til P12','commercial'],
   ['JærRadioen','https://jaerradioen.no/radioplayer','','local'],
   ['Radio Sandnes','https://radiosandnes.no/radioplayer','','local'],
   ['Radio Atlantic','https://radioatlantic.no/radioplayer','','local'],
   ['Radio Nordsjø','https://radionordsjo.no/radioplayer','','local']
+];
+/* Sveriges Radio legger selv ut adressene: https://om.sverigesradio.se/lankar-till-ljudstrommar-for-alla-kanaler */
+const KIDS=[
+  ['NRK Radio Super',STREAM+'radio_super','Norsk'],
+  ['Knattekanalen','https://live1.sr.se/knattekanalen-mp3-96','Svensk']
 ];
 const $=id=>document.getElementById(id),audio=$('audio');
 /* Navnet på kanalen som spiller. Sist brukte kanal starter av seg selv når radioen åpnes. */
@@ -109,6 +116,7 @@ const CHANNELS=[
   ...NATIONAL.map(([label,slug,note])=>({name:label,label,url:STREAM+slug,note,list:'national'})),
   ...DISTRICT.map(([label,slug])=>({name:'NRK P1 '+label,label,url:STREAM+slug,list:'district'})),
   ...BAUER.map(([label,slug,note])=>({name:label,label,url:BAUER_STREAM+slug+'_no_mp3',note,list:'commercial'})),
+  ...KIDS.map(([label,url,note])=>({name:label,label,url,note,list:'kids'})),
   {name:'Radio 102',label:'Radio 102',url:'https://lyd1.lokalradio.no/radio102_hq',note:'Haugesund',list:'local'},
   ...LINKS.map(([label,link,note,list])=>({name:label,label,link,note:(note?note+'. ':'')+'Åpner egen side',list}))
 ];
@@ -119,20 +127,35 @@ function show(name,state){$('bar').hidden=!name;$('now').textContent=name||'';$(
 /* Startsiden viser hva som spilles, og har en egen stoppknapp. */
 const tell=name=>{if(parent.nowPlaying)parent.nowPlaying(name,stop)};
 function select(name){current=name;tell(name);document.querySelectorAll('.channel').forEach(c=>c.classList.toggle('on',c.dataset.name===name))}
-function stop(){select(null);audio.pause();audio.removeAttribute('src');audio.load();show()}
+function stop(){clearInterval(watch);select(null);audio.pause();audio.removeAttribute('src');audio.load();show()}
+/* En strøm kan stoppe uten å gi feil: serveren svarer, men sender bare 3 sekunder lyd. Det skjer
+   ofte med NRK Radio Super. En ny tilkobling virker som regel, så vi kobler til igjen når lyden har stått stille i 5 sekunder. */
+const TRIES=5;
+let watch=null,tries=0,position=0,still=0,steady=0;
+function connect(url){position=still=steady=0;audio.src=url;return audio.play()}
+function retry(url){
+  if(++tries>TRIES){const name=current;stop();show(name,'Får ikke kontakt med kanalen. Prøv igjen.');return}
+  $('state').textContent='Mistet kontakten. Prøver på nytt …';
+  connect(url).catch(()=>{});
+}
+function check(url){
+  if(audio.currentTime!==position){position=audio.currentTime;still=0;if(++steady>=30)tries=0}
+  else{steady=0;if(++still>=5)retry(url)}
+}
 function play({name,url}){
+  clearInterval(watch);tries=0;
   select(name);store.set('last',name);show(name,'Kobler til …');
-  audio.src=url;
-  audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError'){$('state').textContent='Trykk på kanalen for å starte';tell(null);parent.startFailed&&parent.startFailed()}});
+  watch=setInterval(check,1000,url);
+  connect(url).catch(e=>{if(current===name&&e.name==='NotAllowedError'){clearInterval(watch);$('state').textContent='Trykk på kanalen for å starte';tell(null);parent.startFailed&&parent.startFailed()}});
   if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'Direkte'});
     for(const a of ['pause','stop'])try{navigator.mediaSession.setActionHandler(a,stop)}catch(e){}
   }
 }
 audio.onplaying=()=>{if(current){$('state').textContent='Direkte';tell(current)}};
-audio.onwaiting=()=>{if(current)$('state').textContent='Kobler til …'};
-/* En direktesending har ingen slutt, så «ended» betyr at forbindelsen er brutt. */
-audio.onerror=audio.onended=()=>{if(current){select(null);$('state').textContent='Får ikke kontakt med kanalen. Prøv igjen.'}};
+audio.onwaiting=()=>{if(current&&!tries)$('state').textContent='Kobler til …'};
+/* En direktesending har ingen slutt, så «ended» betyr at forbindelsen er brutt. Prøv igjen om 2 sekunder. */
+audio.onerror=audio.onended=()=>{if(current)still=Math.max(still,3)};
 $('stop').onclick=stop;
 
 function row(channel,label){
