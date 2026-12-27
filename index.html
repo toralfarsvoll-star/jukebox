@@ -16,12 +16,18 @@ else if(/^\?side=/.test(location.search)||location.pathname.endsWith('/index.htm
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <title>Jossi</title>
+<script>
+/* I fullskjerm på mobil ligger siden bak klokken og ikonene øverst og streken nederst. Dekker den hele skjermen, holdes det av plass der. */
+const cover=()=>document.documentElement.classList.toggle('cover',innerWidth<600&&innerHeight>innerWidth&&innerHeight>=screen.height-8);
+cover();addEventListener('resize',cover);
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
-html{height:100%;background:#1a151e;--bar:64px}
-body{min-height:100%;display:flex;padding-bottom:calc(var(--bar) + 8px);color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
-#hint{position:fixed;top:64px;right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#4a3c50;opacity:0;transition:opacity .3s;pointer-events:none}
+html{height:100%;background:#1a151e;--bar:64px;--top:env(safe-area-inset-top,0px);--low:0px}
+html.cover{--top:max(env(safe-area-inset-top,0px),40px);--low:14px}
+body{min-height:100%;display:flex;padding-top:var(--top);padding-bottom:calc(var(--bar) + 8px);color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
+#hint{position:fixed;top:calc(64px + var(--top));right:12px;font-size:14px;font-weight:500;padding:8px 12px;border-radius:12px;background:#4a3c50;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
 #home{flex:1;display:flex;flex-direction:column}
 /* Ett felles kort i samme bredde og stil som værgrafen */
@@ -61,7 +67,7 @@ body{min-height:100%;display:flex;padding-bottom:calc(var(--bar) + 8px);color:#e
 #forecast .row{text-anchor:start}
 #forecast .wet{font-size:12px;fill:#a9d2f0}
 /* Sidene ligger over startsiden. Radio og musikk skjules med visibility, så de er som før når de hentes fram. */
-iframe{position:fixed;top:0;left:0;z-index:2;width:100%;height:calc(100% - var(--bar));border:0;background:#1a151e}
+iframe{position:fixed;top:0;left:0;z-index:2;width:100%;height:calc(100% - var(--bar));border:0;border-top:var(--top) solid #1a151e;background:#1a151e}
 iframe[hidden]{visibility:hidden}
 html:has(iframe:not([hidden])){overflow:hidden}
 /* Linjen nederst er den samme på startsiden og alle de andre sidene: hjem, tilbake, stopp, volum og knappene til sidene. Ingenting flytter seg eller
@@ -95,11 +101,11 @@ html{--link:clamp(40px,(100vw - 240px)/var(--n),76px)}
 @media (min-width:600px) and (max-width:1099px){#playing{display:none}}
 /* Mobil i høydeformat: knappene til sidene øverst på linjen, og hjem, tilbake og lyd under. */
 @media (max-width:599px){
-  html{--bar:108px;--link:calc((100vw - 8px)/var(--n))}
-  #nav{align-items:flex-end;padding-bottom:4px}
+  html{--bar:calc(108px + var(--low));--link:calc((100vw - 8px)/var(--n))}
+  #nav{align-items:flex-end;padding-bottom:calc(4px + var(--low))}
   #links{right:4px;height:58px}
   .page{font-size:min(2.7vw,13px)}
-  #sound{right:10px;bottom:4px;width:auto}
+  #sound{right:10px;bottom:calc(4px + var(--low));width:auto}
   body:not(.away) #playing{display:none}
 }
 /* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
@@ -108,7 +114,7 @@ html{--link:clamp(40px,(100vw - 240px)/var(--n),76px)}
 #more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
 /* Ledig plass til høyre på linjen nederst. */
 @media (max-width:599px),(min-width:1100px){#more{position:fixed;z-index:4;right:4px;bottom:0;height:64px;align-items:center}}
-@media (max-width:599px){#more{height:48px}#more a{padding:16px 6px;font-size:12px}}
+@media (max-width:599px){#more{bottom:var(--low);height:48px}#more a{padding:16px 6px;font-size:12px}}
 /* Mobil i høydeformat: alt skal få plass på én skjerm, også når adresselinjen vises. Fuktigheten står under tallet, så alle rommene får plass på én linje. */
 @media (max-width:599px) and (orientation:portrait){
   #temps{width:calc(100% - 20px);margin-top:8px;padding:5px 4px 6px}
@@ -117,15 +123,25 @@ html{--link:clamp(40px,(100vw - 240px)/var(--n),76px)}
   #temps span{font-size:clamp(11px,3.2vw,14px)}
   #temps b{font-size:clamp(22px,6.9vw,30px)}
   #temps small{font-size:12px}
-  #lines{gap:0 10px;margin:5px 8px 0}
+  #lines{gap:0 10px;margin:auto 8px;padding:5px 0}
   #waste,#usage,#power{padding:1px 0;font-size:14px}
   #waste.soon{padding:4px 12px;font-size:15px}
   #waste small,#peak small{font-size:12px}
   #peak{padding:4px 12px;font-size:15px;line-height:1.25}
-  #forecast{width:calc(100% - 20px);max-height:420px;margin:6px auto 0;padding:8px 12px 5px}
+  #forecast{width:calc(100% - 20px);max-height:360px;margin:auto;padding:8px 12px 5px}
   #forecast h2{margin-bottom:4px;font-size:16px;line-height:1.25}
   #forecast h2 small{font-size:12px}
   #forecast svg{flex-basis:190px;height:190px}
+}
+/* Høye mobiler: litt større i stedet for tomrom mellom delene. */
+@media (max-width:599px) and (orientation:portrait) and (min-height:760px){
+  #temps{padding:10px 4px 11px}
+  #temps h2{margin-bottom:6px}
+  #temps b{font-size:clamp(22px,7.4vw,34px);line-height:1.2}
+  #waste,#usage,#power{padding:3px 0;font-size:clamp(14px,3.9vw,17px)}
+  #waste.soon{padding:6px 14px}
+  #forecast{max-height:410px;padding:12px 12px 8px}
+  #forecast h2{margin-bottom:8px;font-size:17px}
 }
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -372,8 +388,8 @@ function showForecast(){
   const narrow=width<560,step=width<340?6:narrow?4:width>=760?2:3,shown=i=>i%step===0;
   const left=narrow?80:104,right=width-22,x=i=>left+(right-left)*i/last,slot=(right-left)/last;
   const text=(px,py,t,c)=>'<text x="'+px.toFixed(1)+'" y="'+py.toFixed(1)+'" class="'+(c||'')+'">'+t+'</text>';
-  /* Radene regnes nedenfra: klokkeslett, vind, sjanse for nedbør, nedbør. Temperaturen får resten. */
-  const chances=hours.some(h=>h.chance!=null),windRow=height-30,chanceRow=windRow-24,floor=(chances?chanceRow:windRow)-22,top=40,rainHeight=(floor-top)*.45;
+  /* Radene regnes nedenfra: klokkeslett, vind, sjanse for nedbør, nedbør. Temperaturen får resten, og mer når det kommer lite nedbør. */
+  const chances=hours.some(h=>h.chance!=null),windRow=height-30,chanceRow=windRow-24,floor=(chances?chanceRow:windRow)-22,top=40,wettest=Math.max(0,...rain),rainHeight=(floor-top)*(.3+.15*Math.min(1,wettest/2));
   let marks='';
   /* Blå bakgrunn gjennom hele grafen i timene med nedbør. */
   for(const p of periods)marks+='<rect x="'+x(p.from)+'" y="'+(top-4)+'" width="'+(p.to-p.from)*slot+'" height="'+(floor-top+4)+'" rx="4" fill="#7db4dc" fill-opacity=".13"/>';
@@ -383,10 +399,12 @@ function showForecast(){
   const span=Math.max(6,high-low),base=(low+high-span)/2,bottom=floor-rainHeight-(small.matches?6:22),y=t=>bottom-(bottom-top-24)*(t-base)/span;
   marks+=text(0,(top+bottom)/2+10,'°C','soft row')+text(0,floor-3,narrow?'mm/time':'Nedbør mm/t','soft row')+text(0,windRow,narrow?'Vind':'Vind m/s','soft row')+(chances?text(0,chanceRow,'Sjanse %','soft row'):'');
   if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".35"/>'+text(left-16,y(0)+4,'0°','soft');
-  marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#c99a80" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  /* Myk linje gjennom alle timene. Stigningen er 0 på topper og bunner, så linjen aldri viser varmere eller kaldere enn varselet. */
+  const rise=temps.map((t,i)=>{const a=t-temps[i-1],b=temps[i+1]-t;return a*b>0?2*a*b/(a+b):0});
+  marks+='<path d="M'+x(0)+' '+y(temps[0])+temps.slice(1).map((t,i)=>'C'+[x(i+1/3),y(temps[i]+rise[i]/3),x(i+2/3),y(t-rise[i+1]/3),x(i+1),y(t)].map(n=>n.toFixed(1)).join(' ')).join('')+'" fill="none" stroke="#c99a80" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
 
   /* Én søyle per time. Tallet over er millimeter den timen. Er det trangt, får bare den våteste timen i hver periode tall. */
-  const most=Math.max(2,...rain);
+  const most=Math.max(1,wettest);
   marks+='<path d="M'+left+' '+floor+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".25"/>';
   rain.forEach((mm,i)=>{
     if(!(mm>=.1))return;
@@ -401,7 +419,8 @@ function showForecast(){
     /* Tegnet viser den våteste timen fram til neste klokkeslett, så ingen byge blir borte. «Nå» viser denne timen. */
     const symbol=(i?hours.slice(i,Math.min(i+step,last)).reduce((a,b)=>b.rain>a.rain?b:a,h):h).symbol;
     if(symbol)marks+='<g transform="translate('+(x(i)-15)+' 0) scale(1.25)" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+weatherIcon(symbol)+'</g>';
-    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#c99a80" stroke="#26202b" stroke-width="2"/>'+text(x(i),y(h.temp)-11,degrees(h.temp,0));
+    /* Tallet står under punktet når linjen stiger bratt, så den ikke går gjennom det. */
+    marks+='<circle cx="'+x(i)+'" cy="'+y(h.temp)+'" r="4" fill="#c99a80" stroke="#26202b" stroke-width="2"/>'+text(x(i),y(h.temp)+(temps[i+1]-h.temp>1.5?21:-11),degrees(h.temp,0));
     /* Høyeste sjanse fram til neste klokkeslett. */
     const part=hours.slice(i,Math.min(i+step,last)).map(h=>h.chance).filter(c=>c!=null);
     if(chances&&part.length)marks+=text(x(i),chanceRow,Math.round(Math.max(...part)),'soft');
