@@ -11,7 +11,8 @@
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
-Er det under 10 grader ute når pumpen varmer, går den bare ned til 1 om natten, og blir der så lenge det holder.
+Er det under 10 grader ute når pumpen varmer, går den bare ned til 1 om natten,
+eller når rommet har vært over ønsket temperatur en time. Den blir der så lenge det holder.
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
 Er det langt igjen, begynner den på 4, i høyst en halvtime.
 Kjøling virker på samme måte, bare motsatt vei.
@@ -86,7 +87,8 @@ CLOSE_ENOUGH = 0.5
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
 # En styrke som ble for svak, prøves ikke igjen på et halvt døgn, så viften ikke går opp og ned.
 ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
-# Så kaldt ute går viften bare ned til 1 om natten. Holder det, får den stå på 1 utover dagen også.
+# Så kaldt ute går viften bare ned til 1 om natten, eller når rommet har vært over ønsket temperatur den siste timen.
+# Holder det, får den stå på 1 utover dagen også.
 COLD_OUTSIDE = 10
 NIGHT_FROM, NIGHT_TO = 23, 7
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
@@ -376,6 +378,13 @@ class Room:
         """Sensoren som har «ute» som eget ord i navnet. Vises ved siden av pumpens egen føler ute."""
         return next((sensor for sensor in self.sensors if "ute" in sensor["name"].lower().split()), None)
 
+    def long_warm(self):
+        """Har rommet vært over ønsket temperatur hele den siste timen?"""
+        full = len(self.history) == self.history.maxlen
+        if not full or self.target is None or self.temperature() is None:
+            return False
+        return all(degrees > self.target for _, degrees in self.history)
+
     def temperature(self):
         """Målingen i rommet, eller None når den ikke er til å stole på."""
         if not self.updated or not self.own() or time.time() - self.same_since > FROZEN_READING:
@@ -655,7 +664,7 @@ class Pump:
         if self.device.ac_mode != ToshibaAcMode.HEAT:
             return 0
         hour = datetime.now().hour
-        if hour >= NIGHT_FROM or hour < NIGHT_TO:
+        if hour >= NIGHT_FROM or hour < NIGHT_TO or self.room.long_warm():
             return 0
         outside = self.device.ac_outdoor_temperature
         return 1 if outside is None or outside < COLD_OUTSIDE else 0
