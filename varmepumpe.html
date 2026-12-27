@@ -257,6 +257,7 @@ function render(){
     follow&&!state.canFollow?'Pumpen må stå på varme eller kjøling for å styres etter Tapo.':
     follow&&!state.trusted?'Mangler en fersk måling fra Tapo-sensoren.':
     off?'Forslag til temperatur i rommet. Ikke startet ennå.':
+    follow&&state.resting?'Det er '+(state.mode==='COOL'?'kaldere':'varmere')+' enn ønsket i '+state.sensor+'. Pumpen hviler så lenge.':
     follow?'Ønsket temperatur målt i '+state.sensor+'. PC-en justerer pumpen.':'Ønsket temperatur på pumpen';
   $('message').textContent=failed||(Object.keys(waiting).length?'Venter på pumpen':state.note);
   $('measured').textContent=state.tapo?'målt kl. '+clock(state.measured):'ingen måling';

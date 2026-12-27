@@ -16,6 +16,7 @@ eller når rommet har vært over ønsket temperatur en time. Den blir der så le
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
 Er det langt igjen, begynner den på 4, i høyst en halvtime.
 Kjøling virker på samme måte, bare motsatt vei.
+Er rommet minst en halv grad forbi ønsket temperatur når den velges, hviler pumpen på vifte 1 til det nærmer seg.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
 Temperaturer og endringer de siste ukene ligger i logg.csv i samme mappe som programmet.
 Innloggingen ligger kun på denne PC-en, i ~/.config/varmepumpe/config.json.
@@ -84,6 +85,8 @@ DIRECTION = {"HEAT": 1, "COOL": -1}
 USUAL_ROOM = {"HEAT": 22.5, "COOL": 23}
 STEP_EVERY = 1800
 CLOSE_ENOUGH = 0.5
+# Er rommet alt CLOSE_ENOUGH forbi ønsket temperatur, hviler pumpen til det bare er så mye igjen.
+REST_UNTIL = 0.2
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
 # En styrke som ble for svak, prøves ikke igjen på et halvt døgn, så viften ikke går opp og ned.
 ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
@@ -301,6 +304,12 @@ def first_setpoint(mode, target, room, pump_reads, held=None):
     return max(low, min(high, int(target + lead + 0.5)))
 
 
+def resting_setpoint(mode, target):
+    """Så langt pumpen kan settes den veien som gir minst varme eller kjøling."""
+    low, high = limits(mode, target)
+    return low if mode == "HEAT" else high
+
+
 def left(mode, target, room, earlier):
     """Hvor mange grader som mangler, og hvor mye nærmere rommet er kommet. Likt for varme og kjøling."""
     way = DIRECTION[mode]
@@ -345,6 +354,8 @@ class Room:
         self.mode = saved.get("mode")
         # Per modus: hvor langt fra ønsket temperatur pumpen sto da rommet holdt seg.
         self.held = saved.get("held", {})
+        # Det pumpen skal settes til når den er ferdig med å hvile. None når den ikke hviler.
+        self.after_rest = saved.get("after_rest")
         self.fan_auto = saved.get("fan_auto", False)
         # Under «Raskere varme»: viften som gjaldt før, og når den begynte.
         self.boost = saved.get("boost")
@@ -354,7 +365,7 @@ class Room:
         self.note = saved.get("note", "")
 
     def save(self):
-        names = ("target", "mode", "last_target", "held", "fan_auto", "boost", "sent", "too_weak", "note")
+        names = ("target", "mode", "last_target", "held", "after_rest", "fan_auto", "boost", "sent", "too_weak", "note")
         ROOM_STATE.write_text(json.dumps({name: getattr(self, name) for name in names}))
 
     async def read(self, session):
@@ -411,7 +422,7 @@ class Room:
 
     def stop(self, note=""):
         """Slutter å justere. Er «Raskere varme» på, setter adjust() viften tilbake etterpå."""
-        self.target, self.fan_auto, self.note = None, False, note
+        self.target, self.after_rest, self.fan_auto, self.note = None, None, False, note
         self.sent.pop("temperature", None)
         if not self.boost:
             self.sent.pop("fan", None)
@@ -618,9 +629,14 @@ class Pump:
                 room.boost["strong"] = False
                 await self.move("fan", BOOST_FAN)
                 return
+            if room.after_rest is not None and self.missing(now) >= -REST_UNTIL:
+                setpoint, room.after_rest = room.after_rest, None
+                await self.move("temperature", setpoint)
+                room.save()
+                return
             if time.time() - max(room.changed_at("temperature"), room.changed_at("fan")) < STEP_EVERY:
                 return
-            if abs(self.missing(now)) < CLOSE_ENOUGH and time.time() - room.changed_at("temperature") > HELD_FOR:
+            if room.after_rest is None and abs(self.missing(now)) < CLOSE_ENOUGH and time.time() - room.changed_at("temperature") > HELD_FOR:
                 room.held[room.mode] = room.sent["temperature"]["value"] - room.target
                 room.save()
             # Pumpens temperatur og viften bytter på å prøve, så ikke bare den ene drives til topps.
@@ -635,6 +651,8 @@ class Pump:
 
     async def adjust_setpoint(self, now):
         room = self.room
+        if room.after_rest is not None:
+            return False
         setpoint = next_setpoint(room.mode, room.target, now, room.half_hour_ago(), room.sent["temperature"]["value"])
         return await self.move("temperature", setpoint)
 
@@ -702,10 +720,14 @@ class Pump:
         wanted = first_setpoint(mode, target, now, pump_reads, room.held.get(mode))
         started = room.target is None
         room.target, room.mode, room.last_target[mode] = target, mode, target
-        room.note = ""
+        room.note, room.after_rest = "", None
+        if self.missing(now) <= -CLOSE_ENOUGH:
+            room.after_rest, wanted = wanted, resting_setpoint(mode, target)
         await self.move("temperature", wanted)
         if started:
             await self.start_fan()
+        if room.after_rest is not None and room.fan_auto and not room.boost and ROOM_FANS[0] not in room.weak():
+            await self.move("fan", ROOM_FANS[0])
         room.save()
 
     async def set_fan_auto(self):
@@ -755,6 +777,7 @@ class Pump:
             "roomMax": ROOM_MAX,
             "fan_auto": room.fan_auto,
             "boost": bool(room.boost),
+            "resting": room.after_rest is not None,
             "note": room.note,
             "trusted": room.temperature() is not None,
         }
