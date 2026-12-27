@@ -11,6 +11,7 @@
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
+Er det under 10 grader ute, brukes bare 2 og 3.
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
 Er det veldig kaldt, begynner den på 4, i høyst en halvtime.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
@@ -77,6 +78,8 @@ CLOSE_ENOUGH = 0.5
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
 # En styrke som ble for svak, prøves ikke igjen på et halvt døgn, så viften ikke går opp og ned.
 ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
+# Så kaldt ute er styrke 1 for lite uansett.
+COLD_OUTSIDE = 10
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
 BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
@@ -288,13 +291,15 @@ def next_setpoint(target, room, earlier, setpoint):
     return max(low, min(high, setpoint + step))
 
 
-def next_fan(target, room, earlier, fan, unchanged_for, weak):
+def next_fan(target, room, earlier, fan, unchanged_for, weak, lowest=0):
     """Laveste styrke som holder. weak er styrkene som nylig viste seg for svake."""
     level = ROOM_FANS.index(fan)
     missing, change = target - room, room - earlier
+    if level < lowest:
+        return ROOM_FANS[lowest]
     if missing >= CLOSE_ENOUGH and change < 0.2:
         return ROOM_FANS[min(level + 1, len(ROOM_FANS) - 1)]
-    if missing <= 0.2 and level and unchanged_for >= FAN_DOWN_AFTER and ROOM_FANS[level - 1] not in weak:
+    if missing <= 0.2 and level > lowest and unchanged_for >= FAN_DOWN_AFTER and ROOM_FANS[level - 1] not in weak:
         return ROOM_FANS[level - 1]
     return fan
 
@@ -546,7 +551,7 @@ class Pump:
             return False
         fan = room.sent["fan"]["value"]
         unchanged_for = time.time() - room.changed_at("fan")
-        wanted = next_fan(room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak())
+        wanted = next_fan(room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak(), self.lowest_fan())
         if ROOM_FANS.index(wanted) > ROOM_FANS.index(fan):
             room.too_weak[fan] = time.time()
         return await self.move("fan", wanted)
@@ -557,7 +562,11 @@ class Pump:
         self.room.fan_auto = fan in ROOM_FANS
         self.room.too_weak = {}
         if self.room.fan_auto:
-            await self.move("fan", fan)
+            await self.move("fan", ROOM_FANS[max(ROOM_FANS.index(fan), self.lowest_fan())])
+
+    def lowest_fan(self):
+        outside = self.device.ac_outdoor_temperature
+        return 1 if outside is None or outside < COLD_OUTSIDE else 0
 
     async def end_boost(self):
         fan, self.room.boost = self.room.boost["fan"], None
@@ -604,7 +613,8 @@ class Pump:
         self.room.stop_fan()
         self.room.fan_auto = True
         fan = self.device.ac_fan_mode.name
-        await self.move("fan", fan if fan in ROOM_FANS else "MEDIUM_LOW")
+        level = ROOM_FANS.index(fan) if fan in ROOM_FANS else 1
+        await self.move("fan", ROOM_FANS[max(level, self.lowest_fan())])
         self.room.save()
 
     async def set_boost(self, on):
@@ -633,7 +643,7 @@ class Pump:
     def status(self):
         room = self.room
         measured = {
-            "sensors": room.sensors,
+            "tapo": room.own(),
             "measured": room.updated,
             "sensor": room.sensor,
             "room": room.target,
