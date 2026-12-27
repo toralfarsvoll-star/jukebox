@@ -55,6 +55,21 @@ main #view>h2:first-child{margin-top:0}
 .card .art{width:100%;aspect-ratio:1;border-radius:8px;box-shadow:0 8px 20px #0006}
 .card.round .art{border-radius:50%}
 
+.hello{font-size:30px;margin-bottom:20px}
+main section h2{display:flex;align-items:baseline;gap:16px}
+.all{margin-left:auto;font-size:15px;font-weight:600;color:#ae9ca7;text-decoration:none;white-space:nowrap}
+/* Rader som blas sidelengs, så hele hjemsiden er lett å få oversikt over. */
+.shelf{display:flex;gap:4px;margin:0 -12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.shelf .card{flex:0 0 168px}
+.hello+section h2{margin-top:0}
+.heart{display:grid;place-items:center;background:linear-gradient(135deg,#7a5a78,#352b3a)}
+.heart svg{width:44%;height:44%}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 40px}
+.pair>section{min-width:0}
+.pair .album{display:none}
+.allow{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:24px;padding:16px 20px;border-radius:14px;background:#352b3a}
+.allow p{flex:1 1 260px;line-height:1.4}
+
 .song{display:flex;align-items:center;margin:0 -8px;border-radius:8px}
 .song.on{background:#40343f}
 .song.on .text b,.song.on .no{color:#e2d4d0}
@@ -107,8 +122,8 @@ main #view>h2:first-child{margin-top:0}
 
 @media (max-width:1100px){header .to span{display:none}header a.to{padding:0 7px}header a.to svg{margin:0 5px}.album{display:none}body{grid-template-columns:250px minmax(0,1fr)}}
 @media (max-width:760px){
-  body{grid-template-columns:minmax(0,1fr)}nav{display:none}main{padding:16px}
-  header{flex-wrap:wrap}#search{order:1;flex:1 0 100%}header a:first-child{margin-right:auto}
+  body{grid-template-columns:minmax(0,1fr)}nav{display:none}main{padding:16px}.shelf .card{flex-basis:140px}
+  header{flex-wrap:wrap}#search{order:1;flex:1 0 100%}header{justify-content:flex-end}
   .no{display:none}.top{margin:-16px -16px 0;padding:20px 16px;gap:16px;align-items:center}.top .art{width:110px;height:110px}.actions{margin:12px 0 8px}
   #bar{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}#middle{display:contents}#line{grid-column:1/-1;order:3}#buttons{gap:2px}#now .art{width:48px;height:48px}#buttons button{width:42px;height:42px;padding:10px}
 }
@@ -119,7 +134,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
-<a href="./#" target="_top" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <form id="search" role="search"><input id="q" type="search" placeholder="Hva vil du høre på?" aria-label="Søk" autocomplete="off" enterkeyhint="search"></form>
 <a class="to" href="https://open.spotify.com/" target="_blank" rel="noopener" aria-label="Åpne Spotify"><svg viewBox="0 0 24 24"><path d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM5 5h6V3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-6h-2v6H5z"/></svg><span>Åpne Spotify</span></a>
 <a class="to" href="./#radio" target="_top" aria-label="Radio"><svg viewBox="0 0 24 24"><path d="M20 6H8.3l8.3-3.3L15.9 1 3.2 6.1C2.5 6.4 2 7.1 2 8v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8H4V8h16z"/></svg><span>Radio</span></a>
@@ -259,10 +273,93 @@ const total=p=>{const t=p.items&&p.items.total;return t===undefined?p.tracks&&p.
 const playlistCard=p=>p&&card(p,p.owner&&p.owner.display_name);
 const albumCard=a=>a&&card(a,[names(a.artists),(a.release_date||'').slice(0,4)].filter(Boolean).join(' · '));
 
-async function home(view){
+async function playlists(view){
   const box=el('div','cards');view.append(el('h2','','Spillelistene deres'),box);
   const page=await pages(box,view,'/me/playlists?limit=50',playlistCard);
   if(!page.items.length)view.append(el('p','note','Fant ingen spillelister på kontoen.'));
+}
+async function liked(view){
+  const box=el('div',''),uris=[];view.append(el('h2','','Likte sanger'),box);
+  const page=await pages(box,view,'/me/tracks?limit=50',(row,no)=>{
+    const t=row&&row.track;if(!t)return;
+    uris[no-1]=t.uri;
+    /* Spotify tar imot en liste med sanger, men ikke «Likte sanger» som liste. */
+    return song(t,no,t.album&&t.album.images,()=>play({uris:uris.slice(no-1,no+99).filter(Boolean)}));
+  });
+  if(!page.items.length)view.append(el('p','note','Ingen likte sanger ennå.'));
+}
+
+/* Hjemsiden: det dere har hørt på i det siste, og snarveier til resten. Hver del hentes for seg, så én som feiler, ikke skjuler de andre. */
+const JUKEBOX='jukebox jossi';
+let homeAt=0;
+const sameSong=t=>(t.name+'|'+names(t.artists)).toLowerCase();
+const unique=(list,key)=>{const seen=new Set();return list.filter(x=>{const k=key(x);return k&&!seen.has(k)&&seen.add(k)})};
+const shelf=(title,cards,all)=>{
+  const h=el('h2','',title);if(all){const a=el('a','all','Vis alle');a.href=all;h.append(a)}
+  return el('section','',h,el('div','shelf',...cards));
+};
+const songs=(title,tracks)=>{
+  const uris=tracks.map(t=>t.uri);
+  return el('section','',el('h2','',title),...tracks.map((t,i)=>song(t,i+1,t.album&&t.album.images,()=>play({uris,offset:{position:i}}))));
+};
+/* Sangene barnet spiller i jukeboksen, holdes utenfor det de voksne ser her. */
+async function childSongs(lists){
+  const p=lists.find(p=>p.name.trim().toLowerCase()===JUKEBOX),found=new Set();
+  for(let url=p&&'/playlists/'+p.id+'/items?limit=50',n=0;url&&n<4;n++){
+    const page=await api(url);
+    for(const row of page.items){const t=row&&(row.item||row.track);if(t&&t.artists)found.add(sameSong(t))}
+    url=page.next;
+  }
+  return found;
+}
+/* Listene, albumene og artistene som sangene ble spilt fra. Spotifys egne lister (som Daily Mix) får vi ikke hentet, så de faller ut. */
+async function recentSources(plays,lists){
+  const from=unique(plays.map(p=>{
+    const [,type,id]=((p.context&&p.context.uri)||'').match(/^spotify:(playlist|album|artist):(\w+)$/)||[];
+    return {type,id,album:p.track.album};
+  }),x=>x.id).slice(0,12);
+  const found=await Promise.allSettled(from.map(x=>x.type==='album'&&x.album&&x.album.id===x.id?{...x.album,type:'album'}:lists.find(p=>p.id===x.id)||api('/'+x.type+'s/'+x.id)));
+  return found.map(r=>r.value).filter(x=>x&&x.id&&!(x.type==='playlist'&&x.name.trim().toLowerCase()===JUKEBOX));
+}
+const sourceCard=x=>x.type==='playlist'?playlistCard(x):x.type==='album'?albumCard(x):card(x,'Artist');
+async function home(view){
+  homeAt=Date.now();
+  const hour=new Date().getHours();
+  view.append(el('h1','hello',hour<5?'God natt':hour<10?'God morgen':hour<18?'God dag':'God kveld'));
+  const [lists,recent,artists,tracks,saved,likes]=await Promise.allSettled([api('/me/playlists?limit=50'),api('/me/player/recently-played?limit=50'),
+    api('/me/top/artists?time_range=short_term&limit=20'),api('/me/top/tracks?time_range=short_term&limit=20'),api('/me/albums?limit=20'),api('/me/tracks?limit=1')]);
+  if(lists.reason)throw lists.reason;
+  const items=r=>((r.value&&r.value.items)||[]).filter(Boolean),mine=items(lists);
+  const child=await childSongs(mine).catch(()=>new Set()),adult=t=>t&&t.uri&&t.artists&&!child.has(sameSong(t));
+  const plays=items(recent).filter(p=>adult(p.track)),sources=await recentSources(plays,mine);
+  if([recent,artists,tracks,saved].some(r=>r.reason&&r.reason.status===403))view.append(allow());
+  if(sources.length)view.append(shelf('Nylig spilt',sources.map(sourceCard)));
+  const own=mine.map(playlistCard);
+  if(likes.value&&likes.value.total){
+    const heart=el('span','art heart',icon('M12 21 3.500 12.600a5.600 5.600 0 0 1 8-7.900l.5.600.500-.600a5.600 5.600 0 0 1 8 7.900z')),a=el('a','card',heart,el('b','','Likte sanger'),el('small','',likes.value.total+' sanger'));
+    a.href='#liked/alle';own.unshift(a);
+  }
+  view.append(own.length?shelf('Spillelistene deres',own,'#playlists/alle'):el('p','note','Fant ingen spillelister på kontoen.'));
+  const last=unique(plays.map(p=>p.track),sameSong).slice(0,6),most=items(tracks).filter(adult).slice(0,6),pair=el('div','pair');
+  if(last.length)pair.append(songs('Sist spilte sanger',last));
+  if(most.length)pair.append(songs('Mest spilt den siste måneden',most));
+  if(pair.children.length)view.append(pair);
+  if(items(artists).length)view.append(shelf('Artistene dere hører mest på',items(artists).map(a=>card(a,'Artist'))));
+  if(items(saved).length)view.append(shelf('Lagrede album',items(saved).map(s=>albumCard(s.album)).filter(Boolean)));
+}
+
+/* Hjemsiden trenger flere tilganger enn da dere logget inn. Innloggingen går via startsiden og jukebox.html, som sender oss tilbake hit. */
+const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private user-read-recently-played user-top-read user-library-read';
+async function login(){
+  const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
+  const v=rand(64),s='musikk'+rand(16),redirect=new URL('./',location).href;store.set('verifier',v);store.set('state',s);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+  const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  top.location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:CLIENT_ID,scope:SCOPES,redirect_uri:redirect,state:s,code_challenge_method:'S256',code_challenge:c});
+}
+function allow(){
+  const b=el('button','pill','Gi tilgang');b.onclick=login;
+  return el('div','allow',el('p','','Vil dere se nylig spilt, mest spilt og lagret musikk her? Da må Spotify få spørre dere om lov én gang.'),b);
 }
 async function search(view,q){
   const r=await api('/search?'+new URLSearchParams({q,type:'track,artist,album,playlist',limit:10}));
@@ -322,7 +419,7 @@ async function library(){
 const opened=()=>document.querySelectorAll('.entry').forEach(a=>a.classList.toggle('open',a.hash===location.hash));
 
 /* Visningen ligger i adressen (#playlist/id), så tilbakeknappen går ett steg tilbake. */
-const VIEWS={search,playlist,album,artist};
+const VIEWS={search,playlist,album,artist,playlists,liked};
 let shown=null;
 async function render(){
   const big=location.hash==='#now'&&!!state;$('big').hidden=!big;awake();
@@ -412,7 +509,11 @@ async function poll(){
 }
 document.addEventListener('visibilitychange',()=>{poll();awake()});
 /* Startsiden sender «front» når den viser eller skjuler denne siden. */
-addEventListener('front',()=>{poll();awake();touched()});
+addEventListener('front',()=>{
+  poll();awake();touched();
+  /* Hjemsiden viser hva som er spilt, så den hentes på nytt når den er blitt gammel. */
+  if(!hidden()&&shown===''&&Date.now()-homeAt>5*60e3){shown=null;render()}
+});
 async function command(local,method,path,params){
   if(here){player.activateElement();return local()}
   try{await control(method,path,params);setTimeout(poll,500)}catch(e){toast(e.message)}
@@ -442,8 +543,10 @@ async function awake(){
   }else if(!want&&lock){const l=await lock;lock=null;if(l)l.release()}
 }
 
+/* Volumet stilles med den felles knappen på startsiden. */
+window.setSoundVolume=v=>{if(player)player.setVolume(v)};
 window.onSpotifyWebPlaybackSDKReady=()=>{
-  player=new Spotify.Player({name:'Nettbrettet',volume:1,getOAuthToken:cb=>token().then(cb).catch(()=>{shown=null;render()})});
+  player=new Spotify.Player({name:'Nettbrettet',volume:parent.soundVolume?parent.soundVolume():1,getOAuthToken:cb=>token().then(cb).catch(()=>{shown=null;render()})});
   player.addListener('ready',e=>{deviceId=e.device_id;resume()});
   player.addListener('not_ready',()=>{deviceId=null;toast('Mistet forbindelsen')});
   for(const n of ['initialization_error','authentication_error','account_error','playback_error'])player.addListener(n,e=>toast(e.message));
