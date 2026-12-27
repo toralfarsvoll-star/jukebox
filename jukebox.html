@@ -158,7 +158,8 @@ const store={get:k=>{try{return localStorage.getItem('jb_'+k)}catch(e){return nu
 const CLIENT_ID='4d9f59cf1477422ca64e0b6599c26bfc',PLAYLIST='jukebox jossi';
 /* Spotify kjenner bare mappeadressen, så innloggingen går via startsiden (index.html), som sender svaret hit. */
 const redirect=new URL('./',location).href;
-const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private';
+/* Samme liste som i spotify.html. De tre siste er for hjemsiden der. */
+const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private user-read-recently-played user-top-read user-library-read';
 let player,deviceId,chosen=null,started=false,paused=false,stopping=false,queue=[],shuffling=false,lastTap=0;
 const say=t=>$('msg').textContent=t;
 
@@ -347,6 +348,8 @@ document.addEventListener('visibilitychange',awake);document.addEventListener('p
       history.replaceState(null,'',location.pathname);
       await tokenRequest({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:store.get('verifier')});
     }
+    /* Innlogging som ble startet på musikksiden, går tilbake dit. */
+    if((q.get('state')||'').startsWith('musikk'))return location.replace('./#musikk');
     if(!store.get('refresh'))return showSetup();
     await loadSongs();
     const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.body.appendChild(s);

@@ -60,32 +60,46 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .row{text-anchor:start}
 #forecast .wet{font-size:12px;fill:#a9d2f0}
 /* Sidene ligger over startsiden. Radio og musikk skjules med visibility, så de er som før når de hentes fram. */
-iframe{position:fixed;inset:0;z-index:2;width:100%;height:100%;border:0;background:#1a151e}
+iframe{position:fixed;top:0;left:0;z-index:2;width:100%;height:calc(100% - 56px);border:0;background:#1a151e}
 iframe[hidden]{visibility:hidden}
 html:has(iframe:not([hidden])){overflow:hidden}
-/* Nede til venstre, utenfor flyten, så grafen beholder plassen sin. Smale skjermer har bare plass på linjen med lenkene. */
+/* Felles knapp for lyd: stopp og volum. Nede til venstre, utenfor flyten, så grafen beholder plassen sin. */
 body{position:relative}
-#sound{position:absolute;left:12px;bottom:8px;display:flex;align-items:center;gap:10px;max-width:calc(50vw - 462px)}
-#sound[hidden]{display:none}
-#stop{flex:none;width:52px;height:52px;padding:16px;border:0;border-radius:50%;background:#e2d4d0;color:#1a151e;cursor:pointer}
+#sound{position:absolute;left:12px;bottom:8px;display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 8px;max-width:calc(50vw - 462px)}
+#sound[hidden],#levels[hidden]{display:none}
+#sound button{width:48px;height:48px;padding:14px;border:0;border-radius:50%;background:#4a3c50;color:#e2d4d0;cursor:pointer}
+#sound #stop{background:#e2d4d0;color:#1a151e}
 #stop:disabled{opacity:.5}
-#stop svg{display:block;width:20px;height:20px;fill:currentColor}
-#sound a{min-width:0;padding:12px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500;color:inherit;text-decoration:none}
+#sound svg{display:block;width:20px;height:20px;fill:currentColor}
+#playing{grid-column:1/-1;min-width:0;padding:4px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500;color:inherit;text-decoration:none}
 #sound :focus-visible{outline:2px solid #e2d4d0;outline-offset:3px}
-/* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
-#more{align-self:center;display:flex}
+/* Glidebryteren kommer over knappen, og lukker seg selv. */
+#levels{position:absolute;z-index:3;left:0;bottom:calc(100% + 8px);display:flex;align-items:center;gap:4px;width:min(340px,100vw - 24px);padding:6px;border-radius:32px;background:#352b3a;box-shadow:0 6px 24px #000a}
+#levels input{flex:1;min-width:0;height:48px;accent-color:#e2d4d0;touch-action:none}
+/* Smale skjermer har bare plass på linjen med lenkene. */
 @media (max-width:1199px){
   #more{min-height:48px;align-items:center}
-  #sound{bottom:2px;max-width:calc(50vw - 112px)}
-  #stop{width:44px;height:44px;padding:12px}
+  #sound{bottom:2px;grid-template-columns:auto auto minmax(0,1fr);align-items:center;max-width:calc(50vw - 96px)}
+  #sound>button{width:44px;height:44px;padding:12px}
+  #playing{grid-column:3;grid-row:1}
 }
-@media (max-width:599px){#sound a{display:none}}
-/* På de andre sidene: bare et dempet ikon. */
-.away #sound{position:fixed;z-index:3;left:10px;bottom:10px}
-.away #sound a{display:none}
-.away #stop{width:44px;height:44px;padding:13px;background:#4a3c50;color:#e2d4d0;box-shadow:0 2px 10px #0006}
-.away #stop svg{width:18px;height:18px}
+@media (max-width:599px){#sound{gap:4px}#playing{display:none}}
+/* På de andre sidene ligger alt på en smal linje nederst: hjem, tilbake, stopp og volum. Sidene slutter over linjen. */
+#nav{position:fixed;z-index:3;left:0;right:0;bottom:0;display:none;gap:8px;height:56px;padding:6px 10px;background:#1a151e;border-top:1px solid #352b3a}
+.away #nav{display:flex}
+#nav button{width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#352b3a;color:#e2d4d0;cursor:pointer}
+#nav svg{display:block;width:22px;height:22px;fill:currentColor}
+#nav button:focus-visible{outline:2px solid #e2d4d0;outline-offset:-2px}
+.away #sound{position:fixed;z-index:4;left:122px;right:10px;bottom:6px;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;max-width:none}
+.away #sound>button,.away #sound #stop{width:44px;height:44px;padding:12px;background:#352b3a;color:#e2d4d0}
+.away #playing{display:block;grid-column:3;grid-row:1;color:#ae9ca7}
+/* Radio- og musikksiden viser selv hva som spilles. */
+.away.player #playing{display:none}
+.away #levels{left:-110px}
+/* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
+#more{align-self:center;display:flex}
 #more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
+@media (max-width:599px){#more a{padding:8px 10px}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -98,7 +112,20 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <main id="pages"></main>
 <nav id="more"><a href="#enheter">Andre enheter</a><a href="#kilder">Kilder</a></nav>
 </div>
-<div id="sound" hidden><button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="stopIcon"/></svg></button><a id="playing"></a></div>
+<nav id="nav">
+<button id="goHome" aria-label="Til startsiden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>
+<button id="goBack" aria-label="Tilbake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10.700v2.600H9l4.900 4.900L12 20l-8-8 8-8 1.900 1.800L9 10.700z"/></svg></button>
+</nav>
+<div id="sound" hidden>
+<a id="playing"></a>
+<button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="stopIcon"/></svg></button>
+<button id="volume" aria-label="Volum" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zM16.500 12A4.500 4.500 0 0 0 14 8v8a4.500 4.500 0 0 0 2.500-4zM14 3.200v2.100a7 7 0 0 1 0 13.400v2.100a9 9 0 0 0 0-17.600z"/></svg></button>
+<div id="levels" hidden>
+<button id="quieter" aria-label="Lavere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500h16v3H4z"/></svg></button>
+<input id="level" type="range" min="0" max="100" aria-label="Volum">
+<button id="louder" aria-label="Høyere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z"/></svg></button>
+</div>
+</div>
 <div id="hint" role="status"></div>
 <script src="tibber.js?v=2"></script>
 <script>
@@ -122,7 +149,7 @@ for(const p of PAGES){
 /* Sidene åpnes i en ramme over startsiden, så radio og musikk fortsetter når man bytter side. Bare jukeboksen åpnes for seg selv
    og stopper lyden, siden den har sin egen spiller.
    Øk ?v= når radio.html eller spotify.html endres, ellers kan nettleseren vise den gamle i opptil ti minutter. */
-const FRAMES={'#radio':'radio.html?v=1','#musikk':'spotify.html?v=1'};
+const FRAMES={'#radio':'radio.html?v=2','#musikk':'spotify.html?v=2'};
 /* sound er det som høres nå, last er det som sist hørtes (huskes på enheten), og starting er det som er på vei til å starte. */
 /* frame er radio eller musikk, og blir stående skjult. side er en av de andre sidene, og fjernes når den lukkes. */
 const SIDES=['nyheter','strom','trafikk','torrents','enheter','kilder'];
@@ -139,13 +166,18 @@ function openFrame(page,hidden){
 function tidy(){if(frame&&frame.hidden&&!sound&&frame.dataset.page==='#radio')closeFrame()}
 function openSide(name){
   side=document.createElement('iframe');side.dataset.page='#'+name;side.title=name;side.allow='geolocation; clipboard-write; fullscreen; screen-wake-lock';
-  side.onload=e=>{
-    const doc=e.target.contentDocument;if(!doc)return;
-    /* Plass til stoppknappen under det nederste på siden. */
-    doc.body.style.paddingBottom='72px';
-    doc.addEventListener('click',sideLink,true);
-  };
-  side.src=name+'.html';document.body.append(side);
+  side.src=name+'.html';document.body.append(side);side.onload=prepareSide;
+  /* Vi venter ikke på bilder og kart. Lenkene må virke med en gang. */
+  const mine=side,timer=setInterval(()=>{if(side!==mine||prepareSide())clearInterval(timer)},30);
+}
+function prepareSide(){
+  const doc=side&&side.contentDocument;
+  if(!doc||doc.URL==='about:blank'||doc.readyState==='loading')return false;
+  if(doc.ready)return true;
+  doc.ready=true;doc.addEventListener('click',sideLink,true);
+  /* Hjemknappen er på linjen nederst. Åpnes siden uten startsiden rundt, har den fortsatt sin egen. */
+  const own=doc.querySelector('header a[aria-label="Til startsiden"]');if(own)own.hidden=true,own.style.display='none';
+  return true;
 }
 /* Lenker til våre egne sider bytter ramme. Andre nettsteder åpnes som før, men i ny fane når noe spilles, så lyden ikke stopper. */
 function sideLink(e){
@@ -158,7 +190,7 @@ function sideLink(e){
 function showFrame(){
   const page=location.hash,open=!!FRAMES[page],name=SIDES.find(n=>'#'+n===page),was=away;
   away=open||!!name;
-  $('home').inert=away;document.body.classList.toggle('away',away);
+  $('home').inert=away;document.body.classList.toggle('away',away);document.body.classList.toggle('player',open);showLevels(false);
   if(side&&side.dataset.page!==page){side.remove();side=null}
   if(name&&!side)openSide(name);
   if(open&&(!frame||frame.dataset.page!==page))openFrame(page,false);
@@ -189,8 +221,9 @@ window.toStart=()=>starting;
 window.startFailed=()=>{if(!starting)return;const page=starting.page;starting=null;showSound();location.hash=page};
 function showSound(){
   clearTimeout(quiet);if(!starting)clearTimeout(late);
-  /* Radio- og musikksiden har egne knapper. På de andre sidene er knappen bare framme når noe spilles. */
-  $('sound').hidden=!last||!!FRAMES[location.hash]||away&&!sound&&!starting;
+  /* På startsiden blir knappen stående, så lyden kan startes igjen. På de andre sidene er den bare framme når noe spilles. */
+  $('sound').hidden=!last||away&&!sound&&!starting;
+  if($('sound').hidden)showLevels(false);
   if(last){$('playing').textContent=last.name;$('playing').href=last.page}
   $('stop').disabled=!!starting;$('stop').setAttribute('aria-label',starting?'Starter':sound?'Stopp':'Spill');
   $('stopIcon').setAttribute('d',sound?'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z':'M6 2.5v19L21 12z');
@@ -200,6 +233,33 @@ $('stop').onclick=()=>{
   starting=last;showSound();late=setTimeout(startFailed,15e3);
   if(frame&&frame.dataset.page===last.page&&frame.contentWindow.resume)frame.contentWindow.resume();else openFrame(last.page,true);
 };
+$('goHome').onclick=()=>location.hash='';
+/* Ett steg tilbake, også inne på musikksiden. Skjer det ikke noe, er det ingen steder å gå, og da går vi hjem. */
+$('goBack').onclick=()=>{
+  const where=()=>[location.href,...[...document.querySelectorAll('iframe')].map(f=>f.contentWindow.location.href)].join(' '),before=where();
+  history.back();setTimeout(()=>{if(away&&where()===before)location.hash=''},500);
+};
+/* Ett volum for radio og musikk, som huskes på enheten. Helt opp er kildens eget volum, og nettbrettets volum kommer i tillegg.
+   Øret hører ikke lineært, så tallet kvadreres for at trinnene skal kjennes jevne. Jukeboksen har sitt eget volum. */
+let level=100,levelsTimer;
+try{const n=localStorage.getItem('sound_volume');if(n!==null&&n>=0&&n<=100)level=Number(n)}catch(e){}
+window.soundVolume=()=>(level/100)**2;
+function setLevel(n){
+  level=Math.max(0,Math.min(100,n));$('level').value=level;
+  try{localStorage.setItem('sound_volume',level)}catch(e){}
+  if(frame&&frame.contentWindow.setSoundVolume)frame.contentWindow.setSoundVolume(soundVolume());
+  showLevels(true);
+}
+function showLevels(open){
+  clearTimeout(levelsTimer);$('levels').hidden=!open;$('volume').setAttribute('aria-expanded',open);
+  if(open)levelsTimer=setTimeout(()=>showLevels(false),5000);
+}
+$('level').value=level;
+$('volume').onclick=()=>showLevels($('levels').hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sound'))showLevels(false)});
+$('level').oninput=()=>setLevel(Number($('level').value));
+$('quieter').onclick=()=>setLevel(level-10);
+$('louder').onclick=()=>setLevel(level+10);
 let hintTimer;
 const hint=t=>{$('hint').textContent=t;$('hint').classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').classList.remove('show'),1500)};
 document.oncontextmenu=e=>e.preventDefault();
