@@ -57,6 +57,18 @@ button:disabled{opacity:.45;cursor:default}
 #swing .ray{opacity:.35}
 #swing .strong{stroke-width:2.6}
 #swing .box{fill:currentColor;stroke:none}
+/* Grafene for det siste døgnet, åpnes med knappen øverst */
+#graph{display:flex;align-items:center;gap:8px;min-height:44px;margin-left:auto;padding:0 16px;font-size:15px}
+#graph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#history h2{margin-bottom:0}
+#history p{min-height:3em;font-size:14px}
+#history p span{display:inline-block;margin-right:14px;white-space:nowrap}
+#history div{position:relative;height:max(300px,calc(100vh - 210px));font-size:12px}
+#history div svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+#history text{fill:#ae9ca7;font-size:1em}
+#history i{display:inline-block;width:16px;margin-right:6px;border-top:2.5px solid #c99a80;vertical-align:middle}
+#history i.wanted{border-top:2px dashed #e2d4d0}
+#history i.outside{border-top-color:#7db4dc}
 #message{min-height:1.45em;text-align:center}
 #offline div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .button{display:inline-flex;align-items:center;text-decoration:none}
@@ -89,6 +101,10 @@ h2 small{display:block;font-size:calc(13*var(--u))}
 #rooms p,#pump p{min-width:0}
 #rooms span,#pump span{font-size:calc(14*var(--u));line-height:1.3}
 #rooms b,#pump b{font-size:calc(26*var(--u));line-height:1.2}
+#graph{min-height:calc(32*var(--u));padding:0 calc(14*var(--u));font-size:calc(14*var(--u))}
+#graph svg{width:calc(18*var(--u));height:calc(18*var(--u))}
+#history p{min-height:1.5em;font-size:calc(14*var(--u))}
+#history div{height:calc(100vh - 124*var(--u));font-size:calc(13*var(--u))}
 .row{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(12*var(--u))}
 .row h2{flex:none;width:calc(104*var(--u));line-height:1.25;margin:0;font-size:calc(16*var(--u))}
 .row .choices{flex:1;gap:calc(6*var(--u))}
@@ -98,7 +114,7 @@ h2 small{display:block;font-size:calc(13*var(--u))}
 #swing button{padding:calc(4*var(--u)) calc(2*var(--u));font-size:calc(12*var(--u));line-height:1.15}
 #swing svg{width:calc(34*var(--u));height:calc(34*var(--u));margin-bottom:0}
 }
-@media(min-width:601px) and (orientation:portrait){section{padding-top:16px;padding-bottom:16px}#controls{gap:12px}}
+@media(min-width:601px) and (orientation:portrait){section{padding-top:16px;padding-bottom:16px}#controls{gap:12px}#history div{height:calc(100vh - 160*var(--u))}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -108,6 +124,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <header>
 <a id="home" href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Varmepumpe</h1>
+<button id="graph" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg><span></span></button>
 </header>
 <main>
 <section id="offline">
@@ -133,6 +150,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <section class="row"><h2>Vifte</h2><div id="fan" class="choices"></div></section>
 <section class="row"><h2>Swing</h2><div id="swing" class="choices"></div></section>
 </div>
+<section id="history" hidden><h2>Siste døgn</h2><p class="soft"></p><div><svg role="img"></svg></div></section>
 </main>
 <script>
 /* PC-en hjemme (pc/varmepumpe.py) snakker med pumpen. Adressen er den samme som i torrents.html, og kan bare nås hjemmefra.
@@ -183,6 +201,7 @@ async function load(){
     }
   }catch(e){state=null;waiting={};clearTimeout(sendTimer)}
   busy=false;render();
+  if(state&&state.connected)loadHistory();
   /* Tettere mens vi venter på pumpen. Uten kontakt venter vi på «Prøv igjen», så nettleseren ikke maser om tilgang. */
   if(state)timer=setTimeout(load,state.pending||Object.keys(waiting).length?1000:4000);
 }
@@ -194,6 +213,87 @@ async function change(field,value){
   catch(e){if(waiting[field]===w)delete waiting[field];failed=e.told?e.message:'Fikk ikke svar fra PC-en. Endringen er kanskje ikke sendt.'}
   load();render();
 }
+/* Grafene: stua mot ønsket temperatur, viften, så man ser hvor ofte den byttes, og temperaturen ute. Tallene er loggen på PC-en. */
+const MINUTE=60e3;
+let open=false,points=[],historyAt=0,historyProblem='',pointed=null;
+async function loadHistory(){
+  if(!open||Date.now()-historyAt<5*MINUTE)return;
+  historyAt=Date.now();
+  try{points=await ask('logg');historyProblem='Ingen målinger er lagret ennå.'}
+  /* En eldre tjeneste på PC-en har ikke loggen. */
+  catch(e){historyAt=0;historyProblem='Får ikke hentet målingene. Er tjenesten på PC-en oppdatert?'}
+  showHistory();
+}
+function showHistory(){
+  if(!open)return;
+  const svg=$('history').querySelector('svg'),caption=$('history').querySelector('p'),box=svg.getBoundingClientRect(),near=pointed;
+  if(!points.length){svg.replaceChildren();caption.textContent=historyProblem||'Henter målingene';return}
+  if(!box.width)return;
+  const fan=p=>p.on?(FANS.find(f=>f[0]===p.fan)||[,p.fan])[1]:'av';
+  if(near)caption.replaceChildren(...['Kl. '+clock(near.time),'stue '+number(near.room),'ønsket '+number(near.wanted),'ute '+number(near.outside),'pumpen innstilt '+number(near.temperature),'vifte '+fan(near)].map(t=>el('span',t)));
+  else caption.innerHTML='<span><i></i>Stue</span><span><i class="wanted"></i>Ønsket</span><span><i class="outside"></i>Ute</span>';
+  const u=parseFloat(getComputedStyle(svg).fontSize)/12,W=box.width,H=box.height;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  /* Er loggen ny, vises minst tre timer, så grafen ikke blir en strek i kanten. */
+  const end=Date.now(),begin=Math.min(points[0].time,end-180*MINUTE),left=36*u,right=W-8*u;
+  const x=t=>left+(right-left)*(t-begin)/(end-begin);
+  const text=(px,py,t,anchor)=>'<text x="'+px.toFixed(1)+'" y="'+py.toFixed(1)+'" text-anchor="'+anchor+'">'+t+'</text>';
+  /* Mangler det målinger i mer enn et kvarter, brytes linjen. */
+  const until=i=>Math.min(i+1<points.length?points[i+1].time:end,points[i].time+15*MINUTE);
+  /* Ovenfra: inne, vifte, ute, klokkeslett. Inne og ute har hver sin skala, så små endringer inne synes. */
+  const space=H-88*u,inside=space*.58,fanTop=24*u+inside+8*u,outTop=fanTop+40*u,bottom=H-24*u;
+  let marks='';
+  function chart(title,field,color,top,floor,least){
+    const values=points.flatMap(p=>field==='room'?[p.room,p.wanted]:[p[field]]).filter(v=>v!==null);
+    marks+=text(left,top-8*u,title,'start');
+    if(!values.length){marks+=text((left+right)/2,(top+floor)/2,'Ingen målinger','middle');return}
+    const low=Math.min(...values),high=Math.max(...values),span=Math.max(least,high-low+.6),base=(low+high-span)/2;
+    const y=t=>floor-(floor-top)*(t-base)/span,every=[1,2,5,10].find(n=>span/n*22*u<floor-top)||10;
+    for(let t=Math.ceil(base/every)*every;t<=base+span;t+=every)marks+='<path d="M'+left+' '+y(t)+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".14"/>'+text(left-6*u,y(t)+4*u,t+'°','end');
+    let line='',wanted='',last=null,held=null;
+    points.forEach((p,i)=>{
+      if(p[field]===null)last=null;
+      else{line+=(last&&p.time-last.time<=15*MINUTE?'L':'M')+x(p.time).toFixed(1)+' '+y(p[field]).toFixed(1);last=p}
+      if(field==='room'&&p.wanted!==null){
+        wanted+=(held===p.time?'L':'M')+x(p.time).toFixed(1)+' '+y(p.wanted).toFixed(1)+'H'+x(until(i)).toFixed(1);held=until(i);
+      }
+    });
+    if(wanted)marks+='<path d="'+wanted+'" fill="none" stroke="#e2d4d0" stroke-width="'+1.5*u+'" stroke-dasharray="'+5*u+' '+4*u+'"/>';
+    marks+='<path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="'+2.5*u+'" stroke-linejoin="round" stroke-linecap="round"/>';
+    const dot=near||points[points.length-1];
+    if(dot[field]!==null)marks+='<circle cx="'+x(dot.time)+'" cy="'+y(dot[field])+'" r="'+4*u+'" fill="'+color+'" stroke="#26202b" stroke-width="'+2*u+'"/>';
+  }
+  if(near)marks+='<path d="M'+x(near.time)+' '+24*u+'V'+bottom+'" stroke="#e2d4d0" stroke-opacity=".5"/>';
+  /* Minst tre grader i høyden inne og seks ute, så små endringer ikke ser dramatiske ut. */
+  chart('Inne','room','#c99a80',24*u,24*u+inside,3);
+  chart('Ute','outside','#7db4dc',outTop,bottom,6);
+  /* Viften: ett felt for hver periode med samme styrke. */
+  const fans=[];
+  points.forEach((p,i)=>{
+    const now=fans[fans.length-1];
+    if(now&&now.name===fan(p)&&now.to===p.time)now.to=until(i);else fans.push({name:fan(p),from:p.time,to:until(i)});
+  });
+  marks+=text(left-6*u,fanTop+12*u,'Vifte','end');
+  for(const f of fans){
+    const wide=Math.max(1,x(f.to)-x(f.from)-2);
+    marks+='<rect x="'+x(f.from).toFixed(1)+'" y="'+fanTop+'" width="'+wide.toFixed(1)+'" height="'+16*u+'" rx="'+Math.min(4*u,wide/2)+'" fill="#4a3c50"/>';
+    if(wide>f.name.length*8*u+4*u)marks+='<text x="'+((x(f.from)+x(f.to))/2-1).toFixed(1)+'" y="'+(fanTop+12*u)+'" text-anchor="middle" style="fill:#e2d4d0">'+f.name+'</text>';
+  }
+  const hours=(end-begin)/60/MINUTE,step=[1,2,3,4,6].find(s=>hours/s*44*u<right-left)||6,tick=new Date(begin);
+  tick.setMinutes(0,0,0);
+  for(tick.setHours(tick.getHours()+1);+tick<=end;tick.setHours(tick.getHours()+1))
+    if(tick.getHours()%step===0&&x(+tick)>left+12*u&&x(+tick)<right-10*u)marks+=text(x(+tick),H-4*u,String(tick.getHours()).padStart(2,'0'),'middle');
+  svg.innerHTML=marks;
+  const rooms=points.map(p=>p.room).filter(t=>t!==null),most=rooms.length?number(Math.min(...rooms))+' til '+number(Math.max(...rooms)):'ingen målinger';
+  svg.setAttribute('aria-label','Stua siste døgn: '+most+'. Viften er byttet '+(fans.length-1)+' ganger.');
+  svg.onpointermove=svg.onpointerdown=e=>{
+    const at=begin+(e.clientX-svg.getBoundingClientRect().left-left)/(right-left)*(end-begin);
+    pointed=points.reduce((a,b)=>Math.abs(b.time-at)<Math.abs(a.time-at)?b:a);showHistory();
+  };
+  svg.onpointerleave=()=>{pointed=null;showHistory()};
+}
+new ResizeObserver(showHistory).observe($('history'));
+$('graph').onclick=()=>{open=!open;pointed=null;render();if(open){scrollTo(0,0);showHistory();loadHistory()}};
 const field=()=>follow?'room':'temperature';
 /* Er ingen romtemperatur valgt, vises den forrige som forslag til man trykker Start. */
 function shown(){
@@ -233,7 +333,8 @@ function choices(field,list){
 }
 function render(){
   const ready=!!state&&state.connected;
-  $('offline').hidden=ready;$('controls').hidden=!ready;
+  $('offline').hidden=ready;$('controls').hidden=!ready||open;$('history').hidden=!ready||!open;$('graph').hidden=!ready;
+  $('graph').lastElementChild.textContent=open?'Lukk graf':'Graf';
   if(!ready){
     $('problem').textContent=state?state.problem:'Får ikke kontakt med PC-en';
     $('help').textContent=state?'PC-en svarer, men har ikke kontakt med pumpen. Toshiba-appen kan virke likevel.':

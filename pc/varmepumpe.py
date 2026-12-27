@@ -884,9 +884,41 @@ async def guard(request, handler):
     return response
 
 
+def history(hours=24):
+    """Loggen for det siste døgnet, til grafen på siden."""
+    def number(text):
+        return float(text) if text else None
+
+    since, points = time.time() - hours * 3600, []
+    for path in (LOG.with_name("logg-forrige.csv"), LOG):
+        if not path.exists():
+            continue
+        with path.open(newline="", encoding="utf-8") as file:
+            for row in csv.DictReader(file):
+                try:
+                    at = datetime.strptime(row["tid"], "%Y-%m-%d %H:%M").timestamp()
+                    if at < since:
+                        continue
+                    points.append({
+                        "time": int(at * 1000),
+                        "on": row["på"] == "1",
+                        "room": number(row["stue"]),
+                        "wanted": number(row["ønsket"]),
+                        "outside": number(row["ute"]),
+                        "temperature": number(row["innstilt"]),
+                        "fan": row["vifte"],
+                    })
+                except (KeyError, TypeError, ValueError):
+                    continue  # En linje som ble skrevet halvveis
+    return points
+
+
 def create_app(pump):
     async def get_status(_request):
         return web.json_response(pump.status())
+
+    async def get_history(_request):
+        return web.json_response(history())
 
     async def post_change(request):
         try:
@@ -904,6 +936,7 @@ def create_app(pump):
 
     app = web.Application(middlewares=[guard], client_max_size=1024)
     app.router.add_get("/status", get_status)
+    app.router.add_get("/logg", get_history)
     app.router.add_post("/endre", post_change)
     app.router.add_route("OPTIONS", "/{path:.*}", get_status)
     app.router.add_get("/", file("varmepumpe.html"))
