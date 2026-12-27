@@ -155,7 +155,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </main>
 <script>
 /* PC-en hjemme (pc/varmepumpe.py) snakker med pumpen. Adressen er den samme som i torrents.html, og kan bare nås hjemmefra.
-   Chrome lar denne siden snakke med PC-en når man har trykket Tillat. Firefox gjør ikke det, og da åpnes samme side rett fra PC-en. */
+   Chrome lar denne siden snakke med PC-en når man har trykket Tillat. Firefox gjør ikke det, og da åpnes samme side rett fra PC-en, se goDirect. */
 const PC='http://192.168.50.146:8767/';
 const local=location.protocol==='http:',base=local?'./':PC;
 const SITE='https://toralfarsvoll-star.github.io/jukebox/';
@@ -188,6 +188,14 @@ async function ask(path,body){
   if(!r.ok)throw Object.assign(new Error(answer.error),{told:true});
   return answer;
 }
+/* Firefox stopper alle kall herfra til PC-en, men lar oss åpne PC-ens egen side. Vi bytter ut denne siden, så Tilbake går til startsiden.
+   Spilles det noe, blir vi stående, for lyden stopper når startsiden forlates. Da åpner knappen siden i en ny fane. */
+function goDirect(){
+  if(local||!/Firefox\//.test(navigator.userAgent))return;
+  const stop=top.document.getElementById('stop');
+  if(stop&&stop.getAttribute('aria-label')==='Stopp')return;
+  top.location.replace(PC);
+}
 async function load(){
   clearTimeout(timer);
   if(busy||document.hidden)return;
@@ -200,7 +208,7 @@ async function load(){
       if(state[field]===w.value&&w.sent)delete waiting[field];
       else if(w.sent&&Date.now()-w.sent>25e3){delete waiting[field];failed='Pumpen har ikke bekreftet endringen. Her står det den sist meldte.'}
     }
-  }catch(e){state=null;waiting={};clearTimeout(sendTimer)}
+  }catch(e){if(!state)goDirect();state=null;waiting={};clearTimeout(sendTimer)}
   busy=false;render();
   if(state&&state.connected)loadHistory();
   /* Tettere mens vi venter på pumpen. Uten kontakt venter vi på «Prøv igjen», så nettleseren ikke maser om tilgang. */
