@@ -56,6 +56,34 @@ footer p{flex:1 1 300px}
 footer button{background:#352b3a;font-size:15px}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
 @media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px 14px}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
+/* Nettbrett og PC: alt på én skjerm. Grafen tar det som er igjen i høyden. */
+@media(min-width:700px){
+  body.on{display:flex;flex-direction:column;height:100vh;min-height:560px;padding:10px 20px 8px;font-size:15px;line-height:1.35}
+  .on header,.on main,.on footer{width:100%}
+  .on header{gap:12px;margin-bottom:8px}
+  .on header a{width:36px;height:36px}
+  .on h1{font-size:22px}
+  .on h2{font-size:16px}
+  .on main,.on #content{flex:1;min-height:0;display:flex;flex-direction:column}
+  .on #setup{display:none}
+  .on section,.on .card{padding:8px 16px}
+  .on #cards{gap:10px}
+  .on .card b{font-size:28px;line-height:1.15}
+  .on .card small{font-size:13px}
+  .on #price-section{flex:1;min-height:110px;max-height:200px;margin-top:10px;display:flex;flex-direction:column}
+  .on #price-section h2{display:inline;margin-right:10px}
+  .on #price-section p{display:inline}
+  .on #chart{flex:1;min-height:0;height:0;margin-top:4px}
+  .on .columns{flex:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:stretch}
+  .on .columns p{font-size:13px}
+  .on table{margin-top:2px}
+  .on td,.on th{padding:clamp(3px,(100vh - 600px)/25,9px) 0}
+  .on thead th{font-size:13px}
+  .on .sum td{font-size:16px}
+  .on footer{flex-wrap:nowrap;margin-top:8px;font-size:12px}
+  .on footer button{flex:none;min-height:36px;padding:0 16px;font-size:13px}
+}
+@media(min-width:700px) and (min-height:900px){.on main,.on #content{flex:none}.on #price-section{flex:none;height:220px;max-height:none}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -85,7 +113,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div class="card"><span>Tibber viser</span><b id="price">–</b><small id="price-note"></small></div>
 <div class="card"><span>Du betaler totalt</span><b id="total">–</b><small id="total-note"></small></div>
 </div>
-<section><h2>Pris per time</h2><p class="soft" id="chart-note">Søyler: det Tibber viser. <span id="key-total">Linje: totalt, med nettleie.</span></p><svg id="chart" role="img"></svg></section>
+<section id="price-section"><div><h2>Pris per time</h2><p class="soft" id="chart-note">Søyler: det Tibber viser. <span id="key-total">Linje: totalt, med nettleie.</span></p></div><svg id="chart" role="img"></svg></section>
 <div class="columns">
 <section><h2 id="month-title">Denne måneden</h2><p class="soft" id="month-note">Henter …</p><table id="month"></table></section>
 <section><h2>Siste sju dager</h2><p class="soft" id="days-note">Henter …</p><table id="days"></table></section>
@@ -93,13 +121,14 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </div>
 </main>
 <footer id="footer" hidden><p>«Tibber» er spotpris fra Tibber, uten nettleie og Norgespris. «Totalt» er Norgespris, påslag til Tibber, nettleie fra Lnett og avgifter. De faste beløpene per måned er bare med under måneden.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
-<script src="tibber.js?v=2"></script>
+<script src="tibber.js?v=3"></script>
 <script>
 const $=id=>document.getElementById(id);
 const number=(n,d=0)=>n.toLocaleString('nb-NO',{minimumFractionDigits:d,maximumFractionDigits:d});
 const text=(x,y,t,c='')=>'<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" class="'+c+'">'+t+'</text>';
 const bar=(x,y,w,h,fill)=>'<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(2,h).toFixed(1)+'" rx="3" fill="'+fill+'"/>';
-const canvas=id=>{const svg=$(id),width=svg.clientWidth;svg.setAttribute('viewBox','0 0 '+width+' 210');return [svg,width]};
+/* Tegnes i den plassen grafen har fått. */
+const canvas=id=>{const svg=$(id),width=svg.clientWidth,height=svg.clientHeight;svg.setAttribute('viewBox','0 0 '+width+' '+height);return [svg,width,height]};
 
 function showPrices(){
   const all=tibber.prices(),now=tibber.current(),total=tibber.total(Date.now());
@@ -110,18 +139,18 @@ function showPrices(){
   /* Når prisene for i morgen er kommet, er det bare tiden framover som er nyttig. */
   const midnight=new Date().setHours(24,0,0,0),next=all.some(p=>p.time>=midnight);
   const shown=next&&now?all.filter(p=>p.time>=now.time):all;
-  const [svg,width]=canvas('chart');
+  const [svg,width,height]=canvas('chart'),floor=height-22;
   if(!shown.length)return svg.replaceChildren();
   const values=shown.map(p=>p.price),totals=shown.map(p=>tibber.total(p.time)),known=totals.filter(v=>v!=null);
   const high=Math.max(10,...values,...known),low=Math.min(0,...values);
-  const slot=width/shown.length,y=v=>24+(high-v)/(high-low)*150,step=slot<14?6:slot<30?3:2;
+  const slot=width/shown.length,y=v=>16+(high-v)/(high-low)*(floor-16),step=slot<14?6:slot<30?3:2;
   let marks='';
   shown.forEach((p,i)=>{
     const isNow=now&&p.time===now.time;
     marks+=bar(i*slot+1,Math.min(y(p.price),y(0)),slot-2,Math.abs(y(p.price)-y(0)),isNow?'#c99a80':'#6f667f');
-    if(new Date(p.time).getHours()%step===0&&!(isNow||i===1&&now&&shown[0].time===now.time))marks+=text((i+.5)*slot,196,tibber.hour(p.time));
-    if(isNow)marks+=text(Math.max(12,(i+.5)*slot),196,'Nå','strong');
-    if(p.time===midnight&&i)marks+='<path d="M'+(i*slot).toFixed(1)+' 2V178" stroke="#e2d4d0" stroke-opacity=".3"/>'+'<text x="'+(i*slot+6).toFixed(1)+'" y="10" style="text-anchor:start">I morgen</text>';
+    if(new Date(p.time).getHours()%step===0&&!(isNow||i===1&&now&&shown[0].time===now.time))marks+=text((i+.5)*slot,height-5,tibber.hour(p.time));
+    if(isNow)marks+=text(Math.max(12,(i+.5)*slot),height-5,'Nå','strong');
+    if(p.time===midnight&&i)marks+='<path d="M'+(i*slot).toFixed(1)+' 2V'+(floor+4)+'" stroke="#e2d4d0" stroke-opacity=".3"/>'+'<text x="'+(i*slot+6).toFixed(1)+'" y="10" style="text-anchor:start">I morgen</text>';
   });
   if(known.length===totals.length)marks+='<path d="'+totals.map((v,i)=>(i?'L':'M')+(i*slot).toFixed(1)+' '+y(v).toFixed(1)+'H'+((i+1)*slot).toFixed(1)).join('')+'" fill="none" stroke="#26202b" stroke-width="6"/><path d="'+totals.map((v,i)=>(i?'L':'M')+(i*slot).toFixed(1)+' '+y(v).toFixed(1)+'H'+((i+1)*slot).toFixed(1)).join('')+'" fill="none" stroke="#d3b076" stroke-width="3"/>';
   /* Tall på dyreste og billigste time, så høyden kan leses. */
@@ -216,11 +245,11 @@ function rejected(){
 function load(){
   if(!tibber.account())return;
   tibber.loadPrices().then(showPrices).catch(e=>e.badKey?rejected():showPrices());
-  loadUse().then(showUse).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
+  loadUse().then(()=>{showUse();showPrices()}).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
 }
 function show(){
   const on=!!tibber.account();
-  $('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
+  document.body.classList.toggle('on',on);$('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
   if(on)showPrices();
 }
 function start(){show();if(tibber.account()){load();live.start();if(!tibber.account().live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse'}}}

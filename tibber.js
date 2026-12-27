@@ -22,7 +22,7 @@ const tibber=(()=>{
     disconnect();
     write('tibber_account',{token,home:home.id,live:live(home)});
   }
-  function disconnect(){try{for(const k of ['tibber_account','tibber_prices','tibber_tried'])localStorage.removeItem(k)}catch(e){}}
+  function disconnect(){try{for(const k of ['tibber_account','tibber_prices','tibber_tried','tibber_peaks','tibber_seen'])localStorage.removeItem(k)}catch(e){}}
 
   /* Én pris per time fra og med i dag: {time, price i øre}. */
   function prices(){
@@ -73,6 +73,59 @@ const tibber=(()=>{
     return step<0?null:{average,from:step?r.kapasitet[step-1][0]:0,to:r.kapasitet[step][0],price:r.kapasitet[step][1]};
   }
 
+  /* Høyeste time per døgn de siste 31 døgnene, som {døgnets start: kWh}. Hentes høyst én gang i timen.
+     Tibber kan være sen med timene i dag, så det vi selv har sett fra Pulse, tas med. */
+  const dayStart=t=>new Date(t).setHours(0,0,0,0);
+  function dayPeaks(){
+    const days={...(read('tibber_peaks')||{}).days};
+    for(const [day,kwh] of Object.entries(read('tibber_seen')||{}))days[day]=Math.max(days[day]||0,kwh);
+    return days;
+  }
+  let peaksTried=0;
+  async function loadPeaks(){
+    const known=read('tibber_peaks');
+    if(!account()||!account().live||known&&Math.abs(Date.now()-known.at)<HOUR||Date.now()-peaksTried<10*MINUTE)return;
+    peaksTried=Date.now();
+    const {viewer}=await ask('query($home:ID!){viewer{home(id:$home){consumption(resolution:HOURLY,last:744){nodes{from consumption}}}}}',{home:account().home});
+    const days={};
+    for(const n of viewer.home.consumption.nodes)if(n&&n.consumption!=null){const day=dayStart(Date.parse(n.from));days[day]=Math.max(days[day]||0,n.consumption)}
+    write('tibber_peaks',{at:Date.now(),days});
+  }
+  function seen(time,kwh){
+    const day=dayStart(time),old=read('tibber_seen')||{};
+    if(kwh<=(old[day]||0))return;
+    write('tibber_seen',Object.fromEntries([...Object.entries(old).filter(([d])=>day-d<4*24*HOUR&&d!=day),[day,kwh]]));
+  }
+  /* Hva timen koster ekstra i kapasitetsledd hvis den ender på kwh, sammenlignet med om den stoppet på used. 0 når trinnet blir det samme.
+     Tidlig i måneden er det færre enn tre døgn å regne snitt av. Da fylles det på med en vanlig dag, så varselet ikke kommer for trinnet dere uansett havner på. */
+  function extraCost(days,time,used,kwh){
+    const today=dayStart(time),first=new Date(today).setDate(1);
+    const before=Object.entries(days).map(([d,k])=>[Number(d),k]).filter(([d])=>d<today),all=before.map(([,k])=>k).sort((a,b)=>a-b);
+    if(all.length<3)return 0;
+    const month=before.filter(([d])=>d>=first).map(([,k])=>k);
+    while(month.length<2)month.push(all[Math.floor(all.length/2)]);
+    const price=k=>capacity([...month,Math.max(days[today]||0,k)],time),now=price(used),then=price(kwh);
+    return now&&then?then.price-now.price:0;
+  }
+  /* Anslår hvor timen ender: det som alt er brukt, pluss snittet av de siste ti minuttene resten av timen. Slik gir ikke en vannkoker varsel.
+     Gir {kwh, extra, until} når timen kan heve trinnet, ellers null. */
+  function peakWatch(){
+    let recent=[],warned=null;
+    return d=>{
+      if(!d||d.accumulatedConsumptionLastHour==null){recent=[];warned=null;return null}
+      const time=Date.parse(d.timestamp),hour=Math.floor(time/HOUR)*HOUR,used=d.accumulatedConsumptionLastHour;
+      seen(time,used);
+      recent=[...recent.filter(r=>r.time>time-10*MINUTE&&r.time<=time),{time,power:d.power}];
+      if(time-recent[0].time<3*MINUTE||time-hour<10*MINUTE){if(warned!==hour)warned=null;return null}
+      const average=recent.reduce((a,r)=>a+r.power,0)/recent.length/1000,kwh=used+average*(hour+HOUR-time)/HOUR;
+      const days=dayPeaks();
+      /* Litt slakk når varselet først er oppe, så det ikke blinker rundt grensen. */
+      const extra=extraCost(days,time,used,kwh)||(warned===hour?extraCost(days,time,used,kwh*1.05):0);
+      warned=extra>0?hour:null;
+      return extra>0?{kwh,extra,until:hour+HOUR}:null;
+    };
+  }
+
   /* Sanntid fra Pulse. show får hver måling, eller null når den mangler. Forbindelsen skal bare være åpen mens siden vises,
      og ventetiden øker når Tibber ikke svarer. */
   function live(show,badKey=()=>{}){
@@ -100,7 +153,7 @@ const tibber=(()=>{
         ws.onclose=()=>lost(mine);
         ws.onmessage=e=>{
           const m=JSON.parse(e.data);
-          if(m.type==='connection_ack')ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:'subscription($home:ID!){liveMeasurement(homeId:$home){timestamp power accumulatedConsumption accumulatedCost}}',variables:{home}}}));
+          if(m.type==='connection_ack')ws.send(JSON.stringify({id:'1',type:'subscribe',payload:{query:'subscription($home:ID!){liveMeasurement(homeId:$home){timestamp power accumulatedConsumption accumulatedConsumptionLastHour accumulatedCost}}',variables:{home}}}));
           else if(m.type==='ping')ws.send('{"type":"pong"}');
           else if(m.type==='error'||m.type==='complete')lost(mine);
           else if(m.type==='next'&&m.payload.data&&m.payload.data.liveMeasurement){alive();failures=0;show(m.payload.data.liveMeasurement)}
@@ -112,5 +165,5 @@ const tibber=(()=>{
   const power=w=>w<1000?Math.round(w)+' W':(w/1000).toLocaleString('nb-NO',{minimumFractionDigits:1,maximumFractionDigits:1})+' kW';
   const hour=t=>String(new Date(t).getHours()).padStart(2,'0');
   const ore=n=>Math.round(n)+' øre';
-  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,HOUR};
+  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,loadPeaks,extraCost,peakWatch,HOUR};
 })();
