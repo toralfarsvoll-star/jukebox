@@ -19,7 +19,7 @@ else if(/^\?side=/.test(location.search)||location.pathname.endsWith('/index.htm
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* Rolig og nøytral, siden den står framme hele dagen. Jukeboksen har sitt eget, fargerike utseende. */
-html{height:100%;background:#1a151e}
+html{height:100%;background:#1a151e;--bar:64px}
 body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif;touch-action:manipulation}
 /* Knappene ligger på én linje nederst, så været får plassen. */
 #pages{display:flex;justify-content:center;gap:clamp(2px,2.5vw,36px);margin:auto 0;padding:12px 6px 0}
@@ -60,7 +60,7 @@ body{min-height:100%;display:flex;color:#e2d4d0;font-family:system-ui,sans-serif
 #forecast .row{text-anchor:start}
 #forecast .wet{font-size:12px;fill:#a9d2f0}
 /* Sidene ligger over startsiden. Radio og musikk skjules med visibility, så de er som før når de hentes fram. */
-iframe{position:fixed;top:0;left:0;z-index:2;width:100%;height:calc(100% - 56px);border:0;background:#1a151e}
+iframe{position:fixed;top:0;left:0;z-index:2;width:100%;height:calc(100% - var(--bar));border:0;background:#1a151e}
 iframe[hidden]{visibility:hidden}
 html:has(iframe:not([hidden])){overflow:hidden}
 /* Felles knapp for lyd: stopp og volum. Nede til venstre, utenfor flyten, så grafen beholder plassen sin. */
@@ -84,18 +84,35 @@ body{position:relative}
   #playing{grid-column:3;grid-row:1}
 }
 @media (max-width:599px){#sound{gap:4px}#playing{display:none}}
-/* På de andre sidene ligger alt på en smal linje nederst: hjem, tilbake, stopp og volum. Sidene slutter over linjen. */
-#nav{position:fixed;z-index:3;left:0;right:0;bottom:0;display:none;gap:8px;height:56px;padding:6px 10px;background:#1a151e;border-top:1px solid #352b3a}
+/* På de andre sidene ligger alt på en linje nederst: hjem, tilbake, stopp, volum og de samme knappene som på startsiden. Sidene slutter over linjen. */
+#nav{position:fixed;z-index:3;left:0;right:0;bottom:0;display:none;align-items:center;gap:8px;height:var(--bar);padding:0 10px;background:#1a151e;border-top:1px solid #352b3a}
 .away #nav{display:flex}
+/* Midt på skjermen, som på startsiden, når det er plass. Ellers til høyre for lydknappene. */
+#links{--link:clamp(48px,(100vw - 240px)/7,76px);position:absolute;top:0;right:min(50vw - var(--link)*3.5,100vw - 226px - var(--link)*7);display:flex;height:100%}
+#links .page{flex:none;width:var(--link);justify-content:center;gap:3px;font-size:clamp(11px,var(--link)*.18,13px);color:#ae9ca7}
+#links img{width:36px;height:36px}
+#links [aria-current]{color:#e2d4d0}
+#links [aria-current] img{background:#65516c}
+#links .page:focus-visible{outline-offset:-2px}
 #nav button{width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#352b3a;color:#e2d4d0;cursor:pointer}
 #nav svg{display:block;width:22px;height:22px;fill:currentColor}
 #nav button:focus-visible{outline:2px solid #e2d4d0;outline-offset:-2px}
-.away #sound{position:fixed;z-index:4;left:122px;right:10px;bottom:6px;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;max-width:none}
+.away #sound{position:fixed;z-index:4;left:122px;right:auto;bottom:10px;width:calc(50vw - 266px - 130px);min-width:96px;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;max-width:none}
 .away #sound>button,.away #sound #stop{width:44px;height:44px;padding:12px;background:#352b3a;color:#e2d4d0}
 .away #playing{display:block;grid-column:3;grid-row:1;color:#ae9ca7}
 /* Radio- og musikksiden viser selv hva som spilles. */
 .away.player #playing{display:none}
 .away #levels{left:-110px}
+/* Her er det ikke plass til navnet på det som spilles ved siden av knappene. */
+@media (min-width:600px) and (max-width:1099px){.away #playing{display:none}}
+/* Mobil i høydeformat: knappene til sidene over, og hjem, tilbake og lyd under, i samme rekkefølge som på startsiden. */
+@media (max-width:599px){
+  html{--bar:108px}
+  #nav{align-items:flex-end;padding-bottom:4px}
+  #links{--link:calc((100vw - 8px)/7);right:4px;height:58px}
+  #links .page{font-size:clamp(10.5px,3vw,13px)}
+  .away #sound{right:10px;bottom:4px;width:auto}
+}
 /* Kilder og lisenser står samlet på en egen side. Lisensene krever at lenken blir stående. */
 #more{align-self:center;display:flex}
 #more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
@@ -135,6 +152,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <nav id="nav">
 <button id="goHome" aria-label="Til startsiden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>
 <button id="goBack" aria-label="Tilbake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10.700v2.600H9l4.900 4.900L12 20l-8-8 8-8 1.900 1.800L9 10.700z"/></svg></button>
+<div id="links"></div>
 </nav>
 <div id="sound" hidden>
 <a id="playing"></a>
@@ -161,15 +179,16 @@ const PAGES=[
 ];
 const $=id=>document.getElementById(id);
 
-for(const p of PAGES){
+/* Samme knapper på startsiden og på linjen nederst på de andre sidene. */
+for(const row of [$('pages'),$('links')])for(const p of PAGES){
   const a=document.createElement('a'),img=document.createElement('img'),t=document.createElement('span');
   a.className='page';a.href=p.href;a.draggable=false;img.src=p.image;img.alt='';t.textContent=p.name;
-  a.append(img,t);$('pages').append(a);
+  a.append(img,t);row.append(a);
 }
 /* Sidene åpnes i en ramme over startsiden, så radio og musikk fortsetter når man bytter side. Bare jukeboksen åpnes for seg selv
    og stopper lyden, siden den har sin egen spiller.
    Øk ?v= når radio.html eller spotify.html endres, ellers kan nettleseren vise den gamle i opptil ti minutter. */
-const FRAMES={'#radio':'radio.html?v=3','#musikk':'spotify.html?v=2'};
+const FRAMES={'#radio':'radio.html?v=4','#musikk':'spotify.html?v=3'};
 /* sound er det som høres nå, last er det som sist hørtes (huskes på enheten), og starting er det som er på vei til å starte. */
 /* frame er radio eller musikk, og blir stående skjult. side er en av de andre sidene, og fjernes når den lukkes. */
 const SIDES=['nyheter','strom','trafikk','torrents','enheter','kilder'];
@@ -211,6 +230,7 @@ function showFrame(){
   const page=location.hash,open=!!FRAMES[page],name=SIDES.find(n=>'#'+n===page),was=away;
   away=open||!!name;
   $('home').inert=away;document.body.classList.toggle('away',away);document.body.classList.toggle('player',open);showLevels(false);
+  for(const a of $('links').children)if(a.hash&&a.hash===page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   if(side&&side.dataset.page!==page){side.remove();side=null}
   if(name&&!side)openSide(name);
   if(open&&(!frame||frame.dataset.page!==page))openFrame(page,false);
@@ -252,6 +272,13 @@ $('stop').onclick=()=>{
   if(sound){sound.stop();sound=null;return showSound()}
   starting=last;showSound();late=setTimeout(startFailed,15e3);
   if(frame&&frame.dataset.page===last.page&&frame.contentWindow.resume)frame.contentWindow.resume();else openFrame(last.page,true);
+};
+/* Knappen til siden man alt er på, går til toppen av den. I Musikk går den til forsiden der. */
+$('links').onclick=e=>{
+  const a=e.target.closest('[aria-current]');if(!a)return;
+  e.preventDefault();
+  const inner=(side||frame).contentWindow;
+  if(a.hash==='#musikk'&&inner.location.hash)inner.location.hash='';else inner.scrollTo(0,0);
 };
 $('goHome').onclick=()=>location.hash='';
 /* Ett steg tilbake, også inne på musikksiden. Skjer det ikke noe, er det ingen steder å gå, og da går vi hjem. */

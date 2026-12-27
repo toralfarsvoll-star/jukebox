@@ -18,10 +18,6 @@ if(top===self)location.replace('./?side=radio#radio');
 body{min-height:100vh;padding:20px 20px 120px;color:#e2d4d0;font-family:system-ui,sans-serif}
 main,header{max-width:1000px;margin:0 auto}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:24px}
-header a{display:flex;align-items:center;justify-content:center;gap:10px;min-width:48px;color:#e2d4d0;font-weight:600;font-size:18px;text-decoration:none;height:48px;border-radius:24px;background:#352b3a}
-header .to{padding:0 20px 0 8px}
-header .to svg{margin-left:6px}
-header img{width:48px;height:48px;margin:0 -8px}
 svg{display:block;width:24px;height:24px;fill:#e2d4d0}
 h1{margin-right:auto;font-size:28px}
 h2{margin:32px 0 12px;font-size:18px;color:#ae9ca7}
@@ -51,8 +47,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <body>
 <header>
 <h1>Radio</h1>
-<a class="to" href="./#musikk" target="_top"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Musikk</a>
-<a class="to" href="jukebox.html" target="_top"><img src="hjem-jukebox.svg" alt="">Jukebox</a>
 </header>
 <main>
 <section id="favorites" hidden><h2>Favoritter</h2><div class="list" id="favorite"></div></section>
