@@ -141,11 +141,11 @@ function weatherIcon(code){
   if(/thunder/.test(code))marks+=line('M12.500 11l-2 3.500h3l-2 3.500',sun);
   return marks;
 }
-/* Sammenhengende timer med nedbør. Ett opphold på en time deler ikke opp regnet. */
+/* Sammenhengende timer med nedbør som merkes. 0,1 mm i timen er bare noen dråper, og regnes ikke med. Ett opphold på en time deler ikke opp regnet. */
 function wetPeriods(hours){
   const found=[];
   hours.forEach((h,i)=>{
-    if(!(h.rain>=.1))return;
+    if(!(h.rain>=.2))return;
     const p=found[found.length-1];
     if(p&&i-p.to<2){p.to=i+1;p.sum+=h.rain}else found.push({from:i,to:i+1,sum:h.rain});
   });
@@ -154,8 +154,8 @@ function wetPeriods(hours){
 const amount=mm=>mm.toLocaleString('nb-NO',{maximumFractionDigits:1})+' mm';
 /* Det viktigste først, i ord: når det kommer nedbør, og hvor mye. */
 function rainSentence(hours,periods){
-  if(!periods.length)return 'Opphold det neste døgnet';
-  const all=hours.slice(0,-1).filter(h=>h.rain>=.1).map(h=>h.symbol),snow=all.filter(c=>/snow/.test(c)).length,sleet=all.some(c=>/sleet/.test(c));
+  if(!periods.length)return hours.slice(0,-1).some(h=>h.rain>=.1)?'Bare noen dråper det neste døgnet':'Opphold det neste døgnet';
+  const all=hours.slice(0,-1).filter(h=>h.rain>=.2).map(h=>h.symbol),snow=all.filter(c=>/snow/.test(c)).length,sleet=all.some(c=>/sleet/.test(c));
   const name=snow&&snow===all.length?'Snø':snow||sleet?'Nedbør':'Regn',time=i=>clock(hours[i].time).replace(':00','');
   const last=hours.length-1,part=p=>(p.from?p.to===last?'fra kl. '+time(p.from):'kl.\u00a0'+time(p.from)+'\u2060–\u2060'+time(p.to):p.to===last?'hele døgnet':'nå og til kl. '+time(p.to))+' ('+amount(p.sum).replace(' ','\u00a0')+')';
   return name+' '+periods.slice(0,2).map(part).join(' og ')+(periods.length>2?', så flere byger':'');
@@ -163,7 +163,8 @@ function rainSentence(hours,periods){
 /* I midten, for seg selv: varselet for det neste døgnet. Hele grader, så det ikke forveksles med målingene.
    Temperatur, nedbør og vind har hver sin rad, siden de måles i ulike enheter. */
 function showForecast(){
-  const now=Date.now(),hours=outside?outside.hours.filter(h=>h.time>now-30*MINUTE&&h.time<=now+24.5*60*MINUTE):[];
+  /* Første time er den vi er inne i, så «nå» stemmer for nedbøren. */
+  const now=Date.now(),hours=outside?outside.hours.filter(h=>h.time>now-60*MINUTE&&h.time<=now+24*60*MINUTE):[];
   /* Uten varsel står det hvorfor, så feilen ikke er usynlig. */
   if(hours.length<6)return $('forecast').replaceChildren(el('p',outsideFailed?'Får ikke hentet været fra Meteorologisk institutt. Prøver igjen av seg selv.':'Henter været fra Meteorologisk institutt …'));
   const last=hours.length-1,rain=hours.slice(0,last).map(h=>h.rain),periods=wetPeriods(hours.slice(0,last)),sentence=rainSentence(hours,periods);
@@ -192,11 +193,11 @@ function showForecast(){
   marks+='<path d="M'+left+' '+floor+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".25"/>';
   rain.forEach((mm,i)=>{
     if(!(mm>=.1))return;
-    const h=Math.max(4,(rainHeight-16)*mm/most),p=periods.find(p=>i>=p.from&&i<p.to),peak=rain.indexOf(Math.max(...rain.slice(p.from,p.to)),p.from)===i;
+    const h=Math.max(4,(rainHeight-16)*mm/most),p=periods.find(p=>i>=p.from&&i<p.to),peak=p&&rain.indexOf(Math.max(...rain.slice(p.from,p.to)),p.from)===i;
     marks+='<rect x="'+(x(i)+1)+'" y="'+(floor-h)+'" width="'+(slot-2)+'" height="'+h+'" rx="2" fill="#7db4dc"/>';
     if(slot>=22||peak)marks+=text(x(i+.5),floor-h-4,mm.toLocaleString('nb-NO',{maximumFractionDigits:1}),'wet');
   });
-  if(!periods.length)marks+=text((left+right)/2,floor-8,'Ingen nedbør i vente','soft');
+  if(!rain.some(mm=>mm>=.1))marks+=text((left+right)/2,floor-8,'Ingen nedbør i vente','soft');
 
   hours.forEach((h,i)=>{
     if(!shown(i))return;
