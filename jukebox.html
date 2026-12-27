@@ -82,6 +82,26 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 #setup h1{margin-bottom:12px}
 #setup p{line-height:1.5}
 #setup button{width:100%;font:700 18px system-ui,sans-serif;padding:16px;border-radius:16px;border:0;background:#1ed760;color:#06210f}
+/* Tegnebrettet ligger over jukeboksen i samme side, så musikken fortsetter mens barnet tegner. */
+#board{display:none;position:fixed;inset:0;z-index:10;--gap:7px;padding:8px;gap:8px;background:linear-gradient(160deg,#2b2f93,#5b4fc0 55%,#b06fd0);touch-action:none}
+.drawing{overflow:hidden}
+.drawing #board{display:flex}
+.drawing>:not(#board){visibility:hidden}
+#sheet{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;border-radius:18px;background:#fff;box-shadow:0 0 0 3px #7fe9ff,0 6px 20px #0b1f5c80}
+#paper{position:absolute;left:50%;top:50%;touch-action:none;cursor:crosshair}
+.pots{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,var(--b));grid-auto-columns:var(--b);gap:var(--gap);align-content:center;--b:min(84px,calc((100dvh - 16px - 5*var(--gap))/6))}
+.pots button{padding:0;border:3px solid #fff;border-radius:50%;background:var(--c,#fff);cursor:pointer;transition:transform .15s}
+#tools button{border-radius:30%}
+.pots button:active{transform:scale(.9)}
+.pots button[aria-pressed=true]{box-shadow:0 0 0 4px #ffe14d,0 0 14px 3px #ffe14d}
+#tools button[aria-pressed=true]{background:#fff6c4}
+#tools .do{background:#cdefff}
+.pots svg{display:block;width:78%;height:78%;margin:auto;pointer-events:none;fill:none;stroke:#14226c;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.pots .ink{fill:var(--ink)}
+@media (orientation:portrait){
+#board{flex-direction:column}
+.pots{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(6,var(--b));grid-auto-rows:var(--b);justify-content:center;--b:min(84px,calc((100vw - 16px - 5*var(--gap))/6))}
+}
 @media (prefers-reduced-motion:reduce){.aurora,.tile.playing,.flake{animation:none}.flake{display:none}}
 </style>
 </head>
@@ -103,6 +123,7 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 <button id="shuffle" style="--c:#8a55f5" aria-label="Tilfeldig sang"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2.1H20v-5.5l-2 2z"/></svg></button>
 <button id="pause" style="--c:#0fa67a" aria-label="Pause" disabled><svg class="hold" viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg><svg class="resume" viewBox="0 0 24 24"><path d="M6 2.5v19L21 12z"/></svg></button>
 <button id="stop" style="--c:#ee3f9e" aria-label="Stopp" disabled><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+<button id="draw" style="--c:#f07a1c" aria-label="Tegnebrett"><svg viewBox="0 0 24 24"><path d="M20.7 3.3a2.4 2.4 0 0 0-3.4 0L9.6 11l3.4 3.4 7.7-7.7a2.4 2.4 0 0 0 0-3.4zM8.2 12.6c-2.3 0-3.7 1.7-3.7 3.8 0 1.700-1 2.700-2.500 3.200 1.200 1.200 3 1.700 4.700 1.700 3 0 5-2 5-4.800z"/></svg></button>
 </div>
 <div id="grid"></div>
 <div id="msg"></div>
@@ -112,6 +133,24 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 <div id="volume" role="group" aria-label="Volum for sangen">
 <div id="volCover"></div><div id="volText"><div id="volName"></div><div id="volHint"></div></div><button id="volDone">Ferdig</button>
 <div id="volRow"><button id="volDown" aria-label="Lavere">&minus;</button><div id="volBar"></div><button id="volUp" aria-label="Høyere">+</button></div>
+</div>
+<div id="board" role="group" aria-label="Tegnebrett">
+<div id="colors" class="pots"></div>
+<div id="sheet"><canvas id="paper"></canvas></div>
+<div id="tools" class="pots">
+<button data-tool="pen" aria-label="Tusj"><svg viewBox="0 0 24 24"><path d="M9 21V10h6v11z" fill="#fff"/><path class="ink" d="M9 10l1.500-4V3.500L13.500 2.500V6L15 10z"/><path d="M9 14h6"/></svg></button>
+<button data-tool="crayon" aria-label="Fargestift"><svg viewBox="0 0 24 24"><path class="ink" d="M4 20l1.500-5.500L16 4l4 4L9.500 18.500z"/><path d="M5.500 14.500l4 4M13.500 6.500l4 4"/></svg></button>
+<button data-tool="rainbow" aria-label="Regnbue"><svg viewBox="0 0 24 24" style="stroke-width:2.600"><path stroke="#f0323c" d="M2.500 18a9.500 9.500 0 0 1 19 0"/><path stroke="#ffc400" d="M5.100 18a6.900 6.900 0 0 1 13.800 0"/><path stroke="#1fae54" d="M7.700 18a4.300 4.300 0 0 1 8.600 0"/><path stroke="#2f6bff" d="M10.300 18a1.700 1.700 0 0 1 3.400 0"/></svg></button>
+<button data-tool="snow" aria-label="Snøfnugg"><svg viewBox="-12 -12 24 24" style="stroke:var(--ink);stroke-width:2"><path d="M0-10V10M-8.700-5L8.700 5M-8.700 5L8.700-5M-3-9L0-6 3-9M-3 9L0 6 3 9M-9.300-1.900L-5.200-3-6.300-7.100M9.300 1.900L5.200 3 6.300 7.100M-6.300 7.100L-5.200 3-9.300 1.900M6.300-7.100L5.200-3 9.300-1.900"/></svg></button>
+<button data-tool="heart" aria-label="Hjerter"><svg viewBox="0 0 24 24"><path class="ink" d="M12 20.500C5 15.500 2.500 12 2.500 8.500a4.800 4.800 0 0 1 9.500-1.500 4.800 4.800 0 0 1 9.500 1.500c0 3.500-2.500 7-9.500 12z"/></svg></button>
+<button data-tool="eraser" aria-label="Viskelær"><svg viewBox="0 0 24 24"><path d="M3.500 15L14 4.500l6.500 6.500L11 20.500H8.500z" fill="#fff"/><path d="M3.500 15L8.800 9.700l6.500 6.500L11 20.500H8.500z" fill="#ff9ad8"/><path d="M11 20.500h9"/></svg></button>
+<button data-size="8" aria-label="Tynn strek"><svg viewBox="0 0 24 24"><circle class="ink" cx="12" cy="12" r="2.500"/></svg></button>
+<button data-size="20" aria-label="Middels strek"><svg viewBox="0 0 24 24"><circle class="ink" cx="12" cy="12" r="5.500"/></svg></button>
+<button data-size="44" aria-label="Tykk strek"><svg viewBox="0 0 24 24"><circle class="ink" cx="12" cy="12" r="10"/></svg></button>
+<button class="do" id="undo" aria-label="Angre"><svg viewBox="0 0 24 24" style="stroke-width:2.600"><path d="M8 4L3.500 8.500 8 13M4 8.500h10a5.500 5.500 0 0 1 0 11H8"/></svg></button>
+<button class="do" id="fresh" aria-label="Nytt ark"><svg viewBox="0 0 24 24"><path d="M5 2.500h9l5 5v14H5z" fill="#fff"/><path d="M14 2.500v5h5M12 11v7M8.500 14.500h7"/></svg></button>
+<button class="do" id="leave" aria-label="Tilbake til sangene"><svg viewBox="0 0 24 24"><path d="M9 17.500V5l11-2.500V15" stroke-width="2.200"/><ellipse cx="6.200" cy="17.500" rx="3" ry="2.500" fill="#ee3f9e"/><ellipse cx="17.200" cy="15" rx="3" ry="2.500" fill="#ee3f9e"/></svg></button>
+</div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -296,7 +335,7 @@ addEventListener('click',stay);addEventListener('popstate',stay);
 /* Musikken stopper når siden forlates, og siden starter på nytt hvis nettleseren henter den fram igjen. */
 addEventListener('pagehide',()=>{if(player)player.disconnect()});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-document.addEventListener('click',e=>{const d=document.documentElement;if(e.target.classList.contains('tile')&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(()=>{})});
+document.addEventListener('click',e=>{const d=document.documentElement;if(e.target.matches('.tile,#draw')&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(()=>{})});
 document.oncontextmenu=e=>e.preventDefault();
 const awake=()=>{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').catch(()=>{})};
 document.addEventListener('visibilitychange',awake);document.addEventListener('pointerdown',awake,{once:true});
@@ -339,6 +378,134 @@ document.addEventListener('visibilitychange',awake);document.addEventListener('p
       document.body.appendChild(f);setTimeout(()=>f.remove(),950);
     }
   });
+})();
+</script>
+<script>
+/* Tegnebrettet. Uavhengig av avspillingen. */
+(()=>{
+  const COLORS={'Rød':'#f0323c','Oransje':'#ff8a1f','Gul':'#ffd21f','Lysegrønn':'#8ed12f','Grønn':'#12934a','Turkis':'#1cc8d6','Blå':'#2563eb','Lilla':'#8a45e6','Rosa':'#ff6fc4','Beige':'#f3c39b','Brun':'#8a5230','Svart':'#1b1b24'};
+  const UNDO=20,board=$('board'),paper=$('paper'),x=paper.getContext('2d',{alpha:false}),base=document.createElement('canvas'),b=base.getContext('2d',{alpha:false});
+  let side=0,scale=1,color=COLORS['Rød'],size=20,tool='pen',colorTool='pen',strokes=[],saveTimer;
+  const active=new Map(),grain={};
+
+  /* Hull i fargen gir voksaktig strek. Mønsteret ligger fast på arket, så flere strøk dekker likt. */
+  function crayon(c){
+    if(grain[c])return grain[c];
+    const t=document.createElement('canvas'),g=t.getContext('2d');t.width=t.height=128;g.fillStyle=c;
+    for(let i=0;i<128;i+=2)for(let j=0;j<128;j+=2)if(Math.random()>.27){g.globalAlpha=.65+Math.random()*.35;g.fillRect(i,j,2,2)}
+    return grain[c]=x.createPattern(t,'repeat');
+  }
+  function stamp(g,s,px,py,n){
+    g.save();g.translate(px,py);
+    const r=8+s.size*.8;
+    if(s.tool==='heart'){
+      g.rotate((n%3-1)*.25);g.scale(r/10,r/10);g.fillStyle=s.color;g.beginPath();g.moveTo(0,9);
+      g.bezierCurveTo(-16,-2,-8,-14,0,-5);g.bezierCurveTo(8,-14,16,-2,0,9);g.fill();
+    }else{
+      g.rotate(n*.35);g.scale(r/10,r/10);g.strokeStyle=s.color;g.lineWidth=2;g.lineCap='round';g.beginPath();
+      for(let i=0;i<6;i++){g.moveTo(0,0);g.lineTo(0,-10);g.moveTo(-3,-9);g.lineTo(0,-6);g.lineTo(3,-9);g.rotate(Math.PI/3)}
+      g.stroke();
+    }
+    g.restore();
+  }
+  /* Tegner strøket fra punkt nummer i. Brukes både mens barnet tegner og når arket bygges opp igjen etter angre. */
+  function segment(g,s,i){
+    if(s.tool==='clear'){g.fillStyle='#fff';g.fillRect(0,0,side,side);return}
+    const p=s.pts,[px,py]=p[i];
+    if(i===0)s.length=s.stamps=0;
+    const [ax,ay]=p[Math.max(0,i-1)],d=Math.hypot(px-ax,py-ay);
+    if(s.tool==='snow'||s.tool==='heart'){
+      const gap=22+s.size*1.7;
+      if(i===0)stamp(g,s,px,py,s.stamps++);
+      while(s.stamps*gap<=s.length+d){const k=(s.stamps*gap-s.length)/d;stamp(g,s,ax+(px-ax)*k,ay+(py-ay)*k,s.stamps++)}
+      s.length+=d;return;
+    }
+    s.length+=d;
+    const [ox,oy]=p[Math.max(0,i-2)];
+    g.lineCap=g.lineJoin='round';g.lineWidth=s.tool==='eraser'?s.size*1.6:s.size;
+    if(s.tool==='rainbow'){
+      /* Små steg, så fargene glir over i hverandre også når barnet tegner fort. */
+      const n=Math.ceil(d/4)||1,at=(k,o,a,q)=>(1-k)*(1-k)*(o+a)/2+2*k*(1-k)*a+k*k*(a+q)/2;
+      for(let j=0;j<n;j++){
+        g.strokeStyle='hsl('+(s.length-d+d*j/n)*.6%360+' 95% 55%)';
+        g.beginPath();g.moveTo(at(j/n,ox,ax,px),at(j/n,oy,ay,py));g.lineTo(at((j+1)/n,ox,ax,px),at((j+1)/n,oy,ay,py));g.stroke();
+      }
+      return;
+    }
+    g.strokeStyle=s.tool==='eraser'?'#fff':s.tool==='crayon'?crayon(s.color):s.color;
+    g.beginPath();g.moveTo((ox+ax)/2,(oy+ay)/2);g.quadraticCurveTo(ax,ay,(ax+px)/2,(ay+py)/2);g.stroke();
+  }
+  /* Siste halve steg fram til fingeren, tegnes når den løftes. */
+  function finish(g,s){
+    if(!s.pts||s.tool==='snow'||s.tool==='heart')return;
+    const n=s.pts.length,[px,py]=s.pts[n-1],[ax,ay]=s.pts[Math.max(0,n-2)];
+    g.beginPath();g.moveTo((ax+px)/2,(ay+py)/2);g.lineTo(px,py);g.stroke();
+  }
+  function whole(g,s){if(!s.pts)return segment(g,s,0);for(let i=0;i<s.pts.length;i++)segment(g,s,i);finish(g,s)}
+  function redraw(){x.drawImage(base,0,0,side,side);for(const s of strokes)whole(x,s)}
+  function add(s){strokes.push(s);if(strokes.length>UNDO&&![...active.values()].includes(strokes[0]))whole(b,strokes.shift())}
+
+  /* Tegningen tas vare på i nettbrettets nettleser, så den ligger der etter en tur på startsiden. */
+  const store=()=>caches.open('tegnebrett');
+  function save(){clearTimeout(saveTimer);saveTimer=0;paper.toBlob(f=>{if(f)store().then(c=>c.put('tegning',new Response(f))).catch(()=>{})})}
+  const saveSoon=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(save,1500)};
+  async function load(){
+    try{const f=await(await store()).match('tegning');if(!f)return;b.drawImage(await createImageBitmap(await f.blob()),0,0,side,side);if(!active.size)redraw()}catch(e){}
+  }
+  /* Arket er kvadratisk og like stort som skjermens lengste side. Da går ingenting tapt når nettbrettet snus. */
+  function prepare(){
+    side=Math.max(screen.width,screen.height,innerWidth,innerHeight);scale=Math.min(devicePixelRatio||1,2,2400/side);
+    for(const c of [paper,base]){c.width=c.height=Math.round(side*scale);const g=c.getContext('2d');g.scale(c.width/side,c.width/side);g.fillStyle='#fff';g.fillRect(0,0,side,side)}
+    paper.style.width=paper.style.height=side+'px';paper.style.margin=-side/2+'px 0 0 '+-side/2+'px';
+    load();
+  }
+  function open(){document.body.classList.add('drawing');if(!side)prepare()}
+  function close(){if(!document.body.classList.contains('drawing'))return;for(const id of [...active.keys()])lift(id);document.body.classList.remove('drawing');if(saveTimer)save()}
+
+  function point(s,e){
+    const r=paper.getBoundingClientRect(),q=[e.clientX-r.left,e.clientY-r.top],l=s.pts[s.pts.length-1];
+    if(l&&Math.hypot(q[0]-l[0],q[1]-l[1])<2)return;
+    s.pts.push(q);segment(x,s,s.pts.length-1);
+  }
+  function lift(id){const s=active.get(id);if(!s)return;active.delete(id);segmentStyle(s);finish(x,s);saveSoon()}
+  /* Flere fingre kan tegne samtidig, så strekstilen settes på nytt før avslutningen. */
+  function segmentStyle(s){const n=s.pts.length-1,l=s.length;if(s.tool==='snow'||s.tool==='heart')return;segment(x,s,n);s.length=l}
+  paper.onpointerdown=e=>{
+    if(e.button)return;
+    e.preventDefault();paper.setPointerCapture(e.pointerId);
+    const s={id:e.pointerId,tool,color,size,pts:[]};active.set(e.pointerId,s);add(s);point(s,e);
+  };
+  paper.onpointermove=e=>{const s=active.get(e.pointerId);if(s)for(const c of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])point(s,c)};
+  paper.onpointerup=paper.onpointercancel=e=>lift(e.pointerId);
+
+  function show(){
+    board.style.setProperty('--ink',color);
+    for(const e of board.querySelectorAll('[data-color],[data-tool],[data-size]'))
+      e.setAttribute('aria-pressed',e.dataset.color===color||e.dataset.tool===tool||Number(e.dataset.size)===size);
+  }
+  for(const [name,c] of Object.entries(COLORS)){
+    const e=document.createElement('button');e.dataset.color=c;e.style.setProperty('--c',c);e.setAttribute('aria-label',name);$('colors').append(e);
+  }
+  /* Virker med en gang fingeren treffer. Nettleseren kan droppe klikket når barnet trykker rett etter et strøk. */
+  function press(e){
+    const d=e.target.dataset;
+    if(e.button)return;
+    if(e.target.id==='undo')return undo();
+    if(e.target.id==='fresh')return fresh();
+    if(d.color){color=d.color;tool=colorTool}
+    else if(d.size)size=Number(d.size);
+    else if(d.tool){tool=d.tool;if(tool!=='eraser'&&tool!=='rainbow')colorTool=tool}
+    else return;
+    show();
+  }
+  board.addEventListener('pointerdown',press);
+  board.addEventListener('click',e=>{if(e.detail===0)press(e)});
+  function undo(){if(active.size||!strokes.length)return;strokes.pop();redraw();saveSoon()}
+  function fresh(){if(active.size||strokes.length&&strokes[strokes.length-1].tool==='clear')return;const s={tool:'clear'};add(s);whole(x,s);saveSoon()}
+  $('draw').onclick=open;$('leave').onclick=close;
+  addEventListener('popstate',close);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)save()});
+  show();
 })();
 </script>
 </body>
