@@ -357,6 +357,10 @@ class Room:
     def own(self):
         return next((sensor for sensor in self.sensors if sensor["name"] == self.sensor), None)
 
+    def outside(self):
+        """Sensoren som har «ute» som eget ord i navnet. Vises ved siden av pumpens egen føler ute."""
+        return next((sensor for sensor in self.sensors if "ute" in sensor["name"].lower().split()), None)
+
     def temperature(self):
         """Målingen i rommet, eller None når den ikke er til å stole på."""
         if not self.updated or not self.own() or time.time() - self.same_since > FROZEN_READING:
@@ -672,6 +676,7 @@ class Pump:
         room = self.room
         measured = {
             "tapo": room.own(),
+            "tapoOutside": room.outside(),
             "measured": room.updated,
             "sensor": room.sensor,
             "room": room.target,

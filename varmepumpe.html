@@ -23,11 +23,10 @@ section{margin-bottom:16px;padding:18px 20px;border-radius:16px;background:#2620
 #degrees button{width:76px;height:76px;border-radius:50%;padding:22px}
 #degrees svg{display:block;width:32px;height:32px;fill:currentColor}
 #temperature p{text-align:center}
-#mode{margin-bottom:12px}
-#mode button{flex:1}
-#how{display:flex;gap:6px;margin-bottom:16px;padding:5px;border-radius:32px;background:#1a151e}
-#how button{flex:1;padding:0 8px;background:none}
-#how button[aria-pressed=true]{background:#65516c}
+#kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-bottom:14px}
+#mode,#how{display:flex;flex-wrap:nowrap;gap:4px;padding:3px;border-radius:24px;background:#1a151e}
+#mode button,#how button{flex:none;min-height:40px;padding:0 16px;font-size:15px;background:none}
+#mode button[aria-pressed=true],#how button[aria-pressed=true]{background:#65516c}
 /* Målingene, i samme stil som på startsiden */
 #rooms,#pump{display:flex;flex-wrap:wrap;gap:10px 0;text-align:center}
 #rooms p,#pump p{flex:1 1 0;min-width:84px}
@@ -78,8 +77,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </section>
 <div id="controls" hidden>
 <section id="temperature">
-<div id="mode" class="choices"></div>
-<div id="how"><button id="byRoom">Etter Tapo</button><button id="byPump">Etter pumpen</button></div>
+<div id="kinds"><div id="mode"></div><div id="how"><button id="byRoom">Etter Tapo</button><button id="byPump">Etter pumpen</button></div></div>
 <div id="degrees">
 <button id="colder" aria-label="Kaldere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500h16v3H4z"/></svg></button>
 <b id="wanted"></b>
@@ -90,7 +88,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <button id="boost"><span>Raskere varme</span><small></small></button>
 <p id="message" class="soft" role="status"></p>
 </section>
-<section><h2><span id="place"></span> <small id="measured"></small></h2><div id="rooms"></div></section>
+<section><h2>Tapo <small id="measured"></small></h2><div id="rooms"></div></section>
 <section><h2>Varmepumpen <small id="reported"></small></h2><div id="pump"></div></section>
 <section><h2>Vifte</h2><div id="fan" class="choices"></div></section>
 <section><h2>Swing</h2><div id="swing" class="choices"></div></section>
@@ -216,10 +214,9 @@ function render(){
     off?'Forslag til temperatur i rommet. Ikke startet ennå.':
     follow?'Ønsket temperatur målt i '+state.sensor+'. PC-en justerer pumpen.':'Ønsket temperatur på pumpen';
   $('message').textContent=failed||(Object.keys(waiting).length?'Venter på pumpen':state.note);
-  $('place').textContent=state.sensor;
-  $('measured').textContent=state.tapo?'målt av Tapo kl. '+clock(state.measured):'ingen måling fra Tapo';
-  const facts=list=>list.map(([name,value])=>el('p','',el('span',name),el('b',value))),tapo=state.tapo;
-  $('rooms').replaceChildren(...tapo?facts([['Temperatur',number(tapo.temperature)],['Fuktighet',tapo.humidity+' %']]):[]);
+  $('measured').textContent=state.tapo?'målt kl. '+clock(state.measured):'ingen måling';
+  const facts=list=>list.map(([name,value])=>el('p','',el('span',name),el('b',value))),tapo=state.tapo,outside=state.tapoOutside;
+  $('rooms').replaceChildren(...facts([...tapo?[[state.sensor,number(tapo.temperature)],['Fuktighet',tapo.humidity+' %']]:[],...outside?[['Ute',number(outside.temperature)]]:[]]));
   $('reported').textContent='meldt kl. '+clock(state.updated);
   $('pump').replaceChildren(...facts([['Status',state.on?state.modeName:'av'],['Innstilt',number(state.temperature)],['Føler inne',number(state.indoor)],['Føler ute',number(state.outdoor)]]));
   $('start').hidden=!off;$('start').disabled=fixed;$('start').textContent='Start med '+number(now);
