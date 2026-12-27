@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a151e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<meta name="robots" content="noindex">
+<title>Vær</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:20px;color:#e2d4d0;font:400 17px/1.45 system-ui,sans-serif}
+header,main{max-width:1500px;margin:0 auto}
+header{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
+header svg{width:24px;height:24px;fill:#e2d4d0}
+h1{font-size:28px;font-weight:600}
+h2{font-size:18px;font-weight:600;line-height:1.35}
+[hidden]{display:none!important}
+.status{color:#ae9ca7;font-size:14px}
+main{display:grid;gap:14px}
+section{min-width:0;padding:14px 16px;border-radius:16px;background:#26202bd9}
+@media (min-width:900px){
+  main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+  #radar{grid-row:1/3}
+}
+/* Radaren. */
+#map{height:clamp(300px,58vh,640px);margin-top:10px;border-radius:12px;background:#17131b;font:inherit;isolation:isolate}
+/* Stedsnavnene ligger over nedbøren, så man alltid ser hvor det regner. */
+#map .town{width:auto!important;height:auto!important;margin:-9px 0 0 9px!important;font-size:14px;font-weight:600;line-height:18px;white-space:nowrap;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
+#map .town::before{content:"";position:absolute;left:-12px;top:6px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 2px 1px #000}
+#map canvas{image-rendering:pixelated}
+#map .leaflet-bar a{width:44px;height:44px;line-height:44px;background:#352b3a;color:#e2d4d0;border-color:#4a3c50}
+#map .leaflet-bar a.leaflet-disabled{color:#ae9ca7}
+#player{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:0 8px;margin-top:10px}
+#player button{width:48px;height:48px;padding:13px;border:0;border-radius:50%;background:#4a3c50;color:#e2d4d0;cursor:pointer}
+#player button:disabled{opacity:.45}
+#player svg{display:block;width:22px;height:22px;fill:currentColor}
+#time{width:100%;height:48px;accent-color:#e2d4d0;touch-action:none}
+#when{min-height:1.35em;margin-top:8px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#when small{margin-left:8px;font-size:14px;font-weight:400;color:#ae9ca7}
+#key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:14px;color:#ae9ca7}
+#key span{display:flex}
+#key i{width:26px;height:12px}
+#radar-note{margin-top:6px;color:#d3b076;font-size:15px}
+#radar-note:empty{display:none}
+/* De neste 90 minuttene. */
+#soon svg{display:block;width:100%;height:110px;margin-top:10px;overflow:visible}
+#soon text{font-size:13px;fill:#ae9ca7;text-anchor:middle}
+/* Langtidsvarselet. Én linje per dag. */
+.day{display:grid;grid-template-columns:minmax(74px,1.1fr) minmax(128px,1.5fr) minmax(62px,.8fr) minmax(66px,.8fr);align-items:center;gap:0 8px;padding:8px 0;border-top:1px solid #3d3344}
+.day b{font-weight:600;line-height:1.25;white-space:nowrap}
+.day small{display:block;font-size:13px;font-weight:400;color:#ae9ca7;white-space:nowrap}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center}
+.icons svg{display:block;width:30px;height:30px;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.temp{font-size:19px;font-weight:600;white-space:nowrap;text-align:right}
+.temp i{font-style:normal;font-weight:400;color:#ae9ca7}
+.wet{text-align:right;white-space:nowrap;color:#a9d2f0}
+.wet.none{color:#ae9ca7}
+.head{padding:6px 0;border:0}
+.head .icons small{font-size:12px}
+#later summary{margin-top:6px;padding:12px 0;border-top:1px solid #3d3344;font-weight:600;cursor:pointer}
+#later .day{grid-template-columns:minmax(74px,1fr) minmax(110px,1.4fr) auto}
+#later .temp{font-size:17px;text-align:left}
+#later p{padding-bottom:8px}
+:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+/* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
+html{background:#1a151e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+@media (max-width:599px){
+  body{padding:12px}section{padding:12px}#map{height:50vh}
+  .day{grid-template-columns:minmax(0,1.2fr) 112px 62px 56px;gap:0 5px}
+  .day b{font-size:16px}.temp{font-size:17px}.wet{font-size:15px}
+  .icons svg{width:27px;height:27px}.head .icons small{font-size:10px}
+}
+</style>
+</head>
+<body>
+<header>
+<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<h1 id="title">Vær</h1>
+</header>
+<main>
+<section id="radar">
+<h2>Værradar</h2>
+<p id="when" role="status">Henter …</p>
+<div id="map"></div>
+<div id="player">
+<button id="play" aria-label="Spill av" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M6 2.500v19L21 12z"/></svg></button>
+<button id="back" aria-label="Ett bilde tilbake" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4v16L7 12z"/></svg></button>
+<input id="time" type="range" min="0" max="0" value="0" aria-label="Tidspunkt" disabled>
+<button id="forward" aria-label="Ett bilde fram" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l10-8z"/></svg></button>
+</div>
+<p id="key">Lett <span id="colors"></span> Kraftig</p>
+<p id="radar-note" role="status"></p>
+<p class="status">Den letteste nedbøren når ikke alltid bakken. <span id="map-help" hidden>Flytt og zoom med to fingre.</span></p>
+</section>
+<section id="soon"><h2>De neste 90 minuttene</h2><p class="status">Henter …</p></section>
+<section id="long"><h2>Langtidsvarsel</h2><div id="days"><p class="status">Henter …</p></div><details id="later" hidden><summary>Enda lenger fram</summary><p class="status">Usikkert. Temperaturen vil trolig ligge innenfor tallene i parentes, og prosenten er sjansen for nedbør den dagen.</p><div id="later-days"></div></details></section>
+</main>
+<script src="leaflet.js"></script>
+<script src="kyst.js"></script>
+<script src="vaertegn.js?v=1"></script>
+<script>
+const $=id=>document.getElementById(id),MINUTE=60e3,DAY=24*60*MINUTE;
+const el=(tag,cls,...children)=>{const e=document.createElement(tag);e.className=cls;e.append(...children);return e};
+const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+const number=(n,d)=>(+n.toFixed(d)+0).toLocaleString('nb-NO',{maximumFractionDigits:d}),degrees=n=>number(n,0)+'°';
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const API='https://api.met.no/weatherapi/';
+/* Samme sted som på startsiden. Stedet lagres bare i nettleseren. Skriv det aldri inn her, siden denne filen er offentlig. */
+const CITY='58.97,5.73',place=store.get('temp_place')||CITY,[lat,lon]=place.split(',').map(Number);
+$('title').textContent=place===CITY?'Vær i Stavanger':'Været hjemme';
+
+/* MET ber om at vi ikke spør igjen før svaret har gått ut. Varslene huskes derfor på enheten. */
+async function forecast(name){
+  const key='met_'+name.split('/')[0];
+  let old=null;try{old=JSON.parse(store.get(key))}catch(e){}
+  if(old&&old.place===place&&Date.now()<old.expires)return old.properties;
+  const r=await fetch(API+name+'?lat='+lat+'&lon='+lon,{signal:AbortSignal.timeout(20e3)});
+  if(!r.ok)throw Error('MET svarte '+r.status);
+  const {properties}=await r.json();
+  store.set(key,JSON.stringify({place,expires:Math.max(Date.parse(r.headers.get('expires'))||0,Date.now()+3*MINUTE),properties}));
+  return properties;
+}
+
+/* ---- Radaren ----
+   Bildene fra MET har kartet sitt malt inn. Her hentes bare nedbøren ut, etter fargen, og legges over vårt eget kart, som man kan zoome i. */
+const RADAR=API+'radar/2.0/',QUERY='area=southwestern_norway&type=5level_reflectivity&content=image';
+/* Høyre kant av bildet er dekket av METs fargeforklaring. */
+const WIDTH=612,HEIGHT=664,SPAN=90*MINUTE;
+const COLORS=['#3c77a8','#4aa3e0','#8adcff','#c79bff','#ff7ab8'];
+const AREA=[[56.05,1.35],[62.05,11.2]];
+/* Bildet er en flateriktig projeksjon rundt 60° N, 6° Ø, omtrent 1 km per piksel. Tallene er målt ut fra gradnettet og byene i bildet. */
+function pixel(la,lo){
+  const r=Math.PI/180,p=la*r,l=(lo-6)*r,p0=60*r,k=6371*1.00254*Math.sqrt(2/(1+Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l)));
+  return [299.6+k*Math.cos(p)*Math.sin(l),236.1-k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))];
+}
+const map=L.map('map',{attributionControl:false,scrollWheelZoom:false,minZoom:6,maxZoom:9,maxBounds:AREA,maxBoundsViscosity:1,dragging:!matchMedia('(pointer:coarse)').matches}).setView([lat,lon],7);
+/* På berøringsskjerm ruller én finger siden, så man ikke setter seg fast i kartet. */
+$('map-help').hidden=!matchMedia('(pointer:coarse)').matches;
+L.polygon(LAND,{stroke:false,fillColor:'#3a3140',fillOpacity:1,interactive:false,smoothFactor:.5}).addTo(map);
+const canvas=document.createElement('canvas'),lookup=(()=>{
+  const nw=map.project([AREA[1][0],AREA[0][1]],8),se=map.project([AREA[0][0],AREA[1][1]],8),w=canvas.width=Math.round(se.x-nw.x),h=canvas.height=Math.round(se.y-nw.y),out=new Int32Array(w*h);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+    const at=map.unproject([nw.x+x+.5,nw.y+y+.5],8),[px,py]=pixel(at.lat,at.lng).map(Math.floor);
+    out[i]=px>=0&&px<WIDTH&&py>=0&&py<HEIGHT?py*WIDTH+px:-1;
+  }
+  return out;
+})();
+map.createPane('rain').style.zIndex=410;map.createPane('coast').style.zIndex=420;
+L.svgOverlay(canvas,AREA,{opacity:.85,pane:'rain'}).addTo(map);
+L.polygon(LAND,{color:'#120e15',weight:1.2,opacity:.8,fill:false,interactive:false,smoothFactor:.5,pane:'coast'}).addTo(map);
+/* De største byene alltid, resten når man zoomer inn. */
+const TOWNS=[['Bergen',60.393,5.322],['Haugesund',59.413,5.268],['Kristiansand',58.147,7.996],['Oslo',59.913,10.739],['Stavanger',58.970,5.733],
+  ['Egersund',58.451,6.002,8],['Farsund',58.095,6.804,8],['Sauda',59.650,6.354,8],['Odda',60.069,6.546,8],['Leirvik',59.780,5.500,8],['Arendal',58.461,8.772,8],['Sandnes',58.852,5.735,9],['Bryne',58.735,5.648,9],['Jørpeland',59.018,6.042,9]];
+const towns=TOWNS.map(([name,a,b,zoom=0])=>({zoom,mark:L.marker([a,b],{interactive:false,keyboard:false,icon:L.divIcon({className:'town',html:name})})}));
+const showTowns=()=>{for(const t of towns)map.getZoom()>=t.zoom?t.mark.addTo(map):t.mark.remove()};
+map.on('zoomend',showTowns);showTowns();
+L.circleMarker([lat,lon],{radius:8,color:'#1a151e',weight:3,fillColor:'#e3bd76',fillOpacity:1,interactive:false,pane:'coast'}).addTo(map);
+const palette=COLORS.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+$('colors').append(...COLORS.map(c=>{const i=document.createElement('i');i.style.background=c;return i}));
+
+/* Gir styrken 0–5 for hver piksel. Nedbøren er de eneste sterke fargene i bildet: to grønne, gul, oransje og rød. */
+function readImage(data){
+  const level=new Uint8Array(WIDTH*HEIGHT),line=new Uint8Array(WIDTH*HEIGHT);
+  let seen=0,blind=0;
+  for(let i=0;i<level.length;i++){
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+    if(Math.max(r,g)-b>38&&Math.max(r,g)>120)level[i]=g>=r?(b>130?1:g>r+18?2:3):g>190?3:g>100?4:5;
+    else if(r+g+b<310)line[i]=1;
+    /* Åpent hav, med og uten radardekning. */
+    if(Math.abs(r-150)<5&&Math.abs(g-150)<5&&Math.abs(b-170)<5)seen++;
+    if(Math.abs(r-124)<5&&Math.abs(g-124)<5&&Math.abs(b-140)<5)blind++;
+  }
+  /* Kystlinjer, bynavn og flyplasser er tegnet oppå nedbøren. Hullene fylles med styrken rundt. */
+  for(let pass=0;pass<6;pass++){
+    const before=level.slice();
+    for(let y=1;y<HEIGHT-1;y++)for(let x=1;x<WIDTH-1;x++){
+      const i=y*WIDTH+x;if(before[i]||!line[i]&&pass>1)continue;
+      const near=[];
+      for(const d of [-WIDTH-1,-WIDTH,-WIDTH+1,-1,1,WIDTH-1,WIDTH,WIDTH+1])if(before[i+d])near.push(before[i+d]);
+      if(near.length>=(line[i]?4:5))level[i]=near.sort()[near.length>>1];
+    }
+  }
+  return {level,seen,blind};
+}
+/* Bilder som er hentet, etter tidspunkt. */
+const images=new Map();
+let frames=[],shown=0,playing=null,loading=false,failed=false;
+async function getImage(time){
+  if(images.has(time))return;
+  const r=await fetch(RADAR+'?'+QUERY+'&time='+encodeURIComponent(time),{signal:AbortSignal.timeout(30e3)});
+  if(!r.ok)throw Error('MET svarte '+r.status);
+  const picture=await createImageBitmap(await r.blob()),c=document.createElement('canvas');
+  c.width=WIDTH;c.height=HEIGHT;
+  const pen=c.getContext('2d',{willReadFrequently:true});pen.drawImage(picture,0,0);
+  images.set(time,readImage(pen.getImageData(0,0,WIDTH,HEIGHT).data));
+}
+async function loadRadar(){
+  if(loading)return;
+  loading=true;
+  try{
+    const r=await fetch(RADAR+'available.json?'+QUERY,{signal:AbortSignal.timeout(20e3)});
+    if(!r.ok)throw Error('MET svarte '+r.status);
+    const all=(await r.json()).map(x=>x.params.time).sort(),last=all[all.length-1];
+    if(!last)throw Error('ingen bilder');
+    /* Hvert tiende minutt, og alltid det siste. Hele tiere, så bildene kan brukes om igjen når det kommer et nytt. */
+    const wanted=all.filter(t=>t===last||Date.parse(last)-Date.parse(t)<=SPAN&&new Date(t).getUTCMinutes()%10===0);
+    /* Det nyeste først, så kartet er i bruk med en gang. */
+    await getImage(last);failed=false;use(wanted);
+    for(const t of wanted.slice().reverse())try{await getImage(t);use(wanted)}catch(e){failed=true}
+    for(const t of images.keys())if(!wanted.includes(t))images.delete(t);
+  }catch(e){failed=true;showFrame()}
+  loading=false;
+}
+/* Tar i bruk bildene som er hentet, uten å flytte den som ser på et eldre tidspunkt. */
+function use(wanted){
+  const at=frames[shown],latest=!frames.length||shown===frames.length-1&&!playing;
+  frames=wanted.filter(t=>images.has(t));
+  const same=frames.indexOf(at);
+  shown=latest||same<0?frames.length-1:same;
+  $('time').max=frames.length-1;
+  $('play').disabled=$('time').disabled=frames.length<2;
+  showFrame();
+}
+function showFrame(){
+  const time=frames[shown];
+  $('back').disabled=!(shown>0);$('forward').disabled=!(shown<frames.length-1);
+  if(!time){
+    $('when').textContent=failed?'Får ikke hentet radaren nå. Prøver igjen av seg selv.':'Henter …';
+    return;
+  }
+  const {level,seen,blind}=images.get(time),pen=canvas.getContext('2d'),out=pen.createImageData(canvas.width,canvas.height);
+  for(let i=0;i<lookup.length;i++){
+    const n=lookup[i]<0?0:level[lookup[i]];
+    if(n){const c=palette[n-1];out.data[i*4]=c[0];out.data[i*4+1]=c[1];out.data[i*4+2]=c[2];out.data[i*4+3]=255}
+  }
+  pen.putImageData(out,0,0);
+  const last=shown===frames.length-1,ago=Math.round((Date.now()-Date.parse(time))/MINUTE);
+  $('time').value=shown;$('time').setAttribute('aria-valuetext','kl. '+clock(time));
+  $('when').replaceChildren('Kl. '+clock(time),el('small','',(last?'nyeste bilde, ':'')+ago+' min siden'));
+  /* Et tomt kart skal ikke se ut som opphold når det egentlig er radaren som mangler. */
+  $('radar-note').textContent=seen+blind<30000?'Nettleseren klarer ikke å lese radarbildet, så kartet kan mangle nedbør.':blind>95000?'En av radarene er trolig ute av drift, så kartet kan mangle nedbør.':last&&ago>25?'Radarbildene er forsinket.':failed?'Får ikke hentet alle bildene nå. Prøver igjen av seg selv.':'';
+}
+function pause(){
+  clearTimeout(playing);playing=null;
+  $('play-icon').setAttribute('d','M6 2.500v19L21 12z');$('play').setAttribute('aria-label','Spill av');
+}
+function step(){
+  shown=(shown+1)%frames.length;showFrame();
+  /* Stopper litt på det nyeste bildet før det begynner forfra. */
+  playing=setTimeout(step,shown===frames.length-1?1800:500);
+}
+$('play').onclick=()=>{
+  if(playing)return pause();
+  $('play-icon').setAttribute('d','M5 3h5v18H5zM14 3h5v18h-5z');$('play').setAttribute('aria-label','Pause');
+  step();
+};
+const go=n=>{pause();shown=Math.max(0,Math.min(frames.length-1,n));showFrame()};
+$('time').oninput=()=>go(Number($('time').value));
+$('back').onclick=()=>go(shown-1);
+$('forward').onclick=()=>go(shown+1);
+
+/* ---- De neste 90 minuttene ---- */
+async function showSoon(){
+  const box=$('soon'),say=t=>box.replaceChildren(el('h2','','De neste 90 minuttene'),el('p','status',t));
+  let data;
+  try{data=await forecast('nowcast/2.0/complete')}catch(e){return say('Får ikke hentet varselet nå. Prøver igjen av seg selv.')}
+  const now=Date.now(),steps=data.timeseries.map(s=>({time:Date.parse(s.time),rate:s.data.instant.details.precipitation_rate})).filter(s=>s.rate!=null&&s.time>now-5*MINUTE&&s.time<=now+93*MINUTE);
+  if(data.meta.radar_coverage!=='ok'||steps.length<6)return say('Radaren dekker ikke dette stedet akkurat nå.');
+  const symbol=data.timeseries.find(s=>s.data.next_1_hours)?.data.next_1_hours.summary.symbol_code||'',name=/snow/.test(symbol)?'Snø':/sleet/.test(symbol)?'Sludd':'Regn';
+  /* Under 0,2 mm i timen er bare noen dråper. Opphold på under et kvarter deler ikke opp nedbøren. */
+  const wet=[];
+  steps.forEach((s,i)=>{if(s.rate<.2)return;const p=wet[wet.length-1];if(p&&i-p.to<3)p.to=i+1;else wet.push({from:i,to:i+1})});
+  const part=p=>p.to===steps.length?p.from?'fra kl. '+clock(steps[p.from].time):'hele tiden':(p.from?'kl. '+clock(steps[p.from].time)+'–':'nå og til kl. ')+clock(steps[p.to].time);
+  const text=wet.length?name+' '+wet.slice(0,2).map(part).join(' og ')+(wet.length>2?', så flere byger':''):steps.some(s=>s.rate>0)?'Bare noen dråper de neste 90 minuttene':'Opphold de neste 90 minuttene';
+  box.innerHTML='<h2></h2><svg role="img" aria-hidden="true"></svg>';
+  box.querySelector('h2').textContent=text;
+  const svg=box.querySelector('svg'),w=svg.clientWidth,slot=w/steps.length,floor=84,most=Math.max(2,...steps.map(s=>s.rate));
+  svg.setAttribute('viewBox','0 0 '+w+' 110');
+  let marks='<path d="M0 '+floor+'H'+w+'" stroke="#e2d4d0" stroke-opacity=".3"/>';
+  const peak=steps.reduce((a,s,i)=>s.rate>steps[a].rate?i:a,0);
+  steps.forEach((s,i)=>{
+    const h=s.rate>0?Math.max(3,66*s.rate/most):0;
+    marks+='<rect x="'+(i*slot+1.5)+'" y="'+(floor-h)+'" width="'+(slot-3)+'" height="'+h+'" rx="2" fill="#7db4dc"/>';
+    if(i%6===0)marks+='<text x="'+(!i?0:(i+1.6)*slot>w?w:i*slot+slot/2)+'" y="104"'+(!i?' style="text-anchor:start"':(i+1.6)*slot>w?' style="text-anchor:end"':'')+'>'+(i?clock(s.time):'Nå')+'</text>';
+    if(i===peak&&s.rate>=.2)marks+='<text x="'+Math.max(40,Math.min(w-40,i*slot+slot/2))+'" y="'+(floor-h-5)+'">'+number(s.rate,1)+' mm/t</text>';
+  });
+  svg.innerHTML=marks;
+}
+
+/* ---- Langtidsvarsel ---- */
+const midnight=t=>new Date(t).setHours(0,0,0,0);
+function dayName(t){
+  const away=Math.round((midnight(t)-midnight(Date.now()))/DAY),d=new Date(t),date=d.toLocaleDateString('nb-NO',{day:'numeric',month:'short'});
+  const name=['I dag','I morgen'][away]||d.toLocaleDateString('nb-NO',{weekday:'long'});
+  return el('b','',name.charAt(0).toUpperCase()+name.slice(1),el('small','',date));
+}
+const icon=code=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');if(code)s.innerHTML=weatherIcon(code);return s};
+async function showDays(){
+  let series;
+  try{series=(await forecast('locationforecast/2.0/complete')).timeseries}catch(e){return $('days').replaceChildren(el('p','status','Får ikke hentet varselet nå. Prøver igjen av seg selv.'))}
+  const days=new Map(),now=Date.now();
+  series.forEach(({time,data},i)=>{
+    const t=Date.parse(time),next=series[i+1]?Date.parse(series[i+1].time)-t:6*60*MINUTE;
+    if(t+next<=now)return;
+    const key=midnight(t),d=days.get(key)||days.set(key,{time:t,low:99,high:-99,rain:0,wind:0,icons:[]}).get(key),a=data.instant.details;
+    const long=next>60*MINUTE,ahead=long?data.next_6_hours:data.next_1_hours,temps=[a.air_temperature];
+    if(long&&ahead&&ahead.details.air_temperature_max!=null)temps.push(ahead.details.air_temperature_max,ahead.details.air_temperature_min);
+    d.low=Math.min(d.low,...temps);d.high=Math.max(d.high,...temps);d.wind=Math.max(d.wind,a.wind_speed);
+    if(ahead)d.rain+=ahead.details.precipitation_amount||0;
+    /* Fire tegn i døgnet, for seks timer om gangen. Er vi midt i en slik del, gjelder tegnet timene som er igjen. */
+    const part=Math.floor(new Date(t).getHours()/6);
+    if(data.next_6_hours&&!d.icons[part])d.icons[part]=data.next_6_hours.summary.symbol_code;
+    d.last=t;
+  });
+  /* Den siste dagen er ofte bare noen timer lang, og ville fått for høy laveste og for lav høyeste temperatur. */
+  const list=[...days.values()].filter((d,i)=>!i||new Date(d.last).getHours()>=12);
+  const head=el('div','day head',el('span',''),el('div','icons',...['Natt','Morgen','Dag','Kveld'].map(n=>el('small','',n))),el('span',''),el('span',''));
+  $('days').replaceChildren(head,...list.map(d=>el('div','day',dayName(d.time),el('div','icons',...[0,1,2,3].map(n=>icon(d.icons[n]))),
+    el('div','temp',degrees(d.high)+' ',el('i','',degrees(d.low))),
+    el('div','wet'+(d.rain<.1?' none':''),number(d.rain,d.rain<10?1:0)+' mm',el('small','',Math.round(d.wind)+' m/s')))));
+  return midnight(list[list.length-1].time);
+}
+async function showLater(after){
+  if(!after)return;
+  const {timeseries}=await forecast('subseasonal/1.0/complete');
+  /* Døgnene regnes fra midnatt UTC. Midt på dagen gir riktig dato her. */
+  const list=timeseries.map(s=>({time:Date.parse(s.time)+12*60*MINUTE,d:s.data.next_24_hours?.details})).filter(s=>s.d&&midnight(s.time)>after);
+  $('later').hidden=!list.length;
+  $('later-days').replaceChildren(...list.map(({time,d})=>el('div','day',dayName(time),
+    el('div','temp',degrees(d.air_temperature_mean)+' ',el('i','','('+degrees(d.air_temperature_mean_percentile_10)+' til '+degrees(d.air_temperature_mean_percentile_90)+')')),
+    el('div','wet',number(d.probability_of_precipitation,0)+' %'))));
+}
+const load=()=>{loadRadar();showSoon();showDays().then(showLater).catch(console.error)};
+load();
+setInterval(()=>{if(!document.hidden)load()},5*MINUTE);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else load()});
+let resized;addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(showSoon,200)});
+</script>
+</body>
+</html>
