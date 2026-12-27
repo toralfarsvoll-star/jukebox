@@ -100,6 +100,26 @@ body{position:relative}
 #more{align-self:center;display:flex}
 #more a{padding:8px 16px;font-size:13px;line-height:1;color:#ae9ca7;text-decoration:none}
 @media (max-width:599px){#more a{padding:8px 10px}}
+/* Mobil i høydeformat: alt skal få plass på én skjerm, også når adresselinjen vises. Fuktigheten står ved siden av navnet, så tallene kan være store. */
+@media (max-width:599px) and (orientation:portrait){
+  #temps{padding:8px 10px 0}
+  #temps h2{margin-bottom:5px;font-size:12px}
+  #temps div{gap:6px}
+  #temps p{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:5px;padding:4px 4px 3px;border-radius:12px}
+  #temps span{font-size:13px}
+  #temps small{order:1;font-size:12px}
+  #temps b{order:2;width:100%;font-size:clamp(28px,8.4vw,38px);line-height:1.1}
+  #lines{gap:0 10px;margin:5px 8px 0}
+  #waste,#usage,#power{padding:1px 0;font-size:14px}
+  #waste.soon{padding:4px 12px;font-size:15px}
+  #waste small{font-size:12px}
+  #forecast{width:calc(100% - 20px);margin-top:6px;padding:8px 12px 5px}
+  #forecast h2{margin-bottom:4px;font-size:16px;line-height:1.25}
+  #forecast h2 small{font-size:12px}
+  #forecast svg{flex-basis:190px;height:190px}
+  #pages{padding:8px 4px 0}
+  .page{gap:4px}
+}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
@@ -288,11 +308,13 @@ function takeLink(){
 const el=(tag,text,...children)=>{const e=document.createElement(tag);e.textContent=text;e.append(...children);return e};
 const degrees=(n,decimals)=>(+n.toFixed(decimals)+0).toLocaleString('nb-NO')+'°';
 const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+/* Samme grense som i stilen. Her er det bare plass til korte tekster. */
+const small=matchMedia('(max-width:599px) and (orientation:portrait)');
 /* Øverst: det som er målt hjemme. Klokkeslettet er da PC-en leste målingene, ikke da siden hentet dem. */
 function showInside(){
   const age=inside?Date.now()-new Date(inside.updated):Infinity;
   if(age>GONE)return $('temps').replaceChildren();
-  const cards=inside.sensors.map(s=>el('p','',el('span',s.name),el('b',degrees(s.temperature,1)),el('small',s.humidity+' % fukt')));
+  const cards=inside.sensors.map(s=>el('p','',el('span',s.name),el('b',degrees(s.temperature,1)),el('small',s.humidity+(small.matches?' %':' % fukt'))));
   $('temps').replaceChildren(el('h2','Målt hjemme, sist oppdatert kl. '+clock(inside.updated)),el('div','',...cards));
 }
 /* Egne, enkle værtegn i en rute på 24 × 24. Navnene er symbol_code fra MET, for eksempel «lightrainshowers_day». */
@@ -337,7 +359,7 @@ function showForecast(){
   /* Uten varsel står det hvorfor, så feilen ikke er usynlig. */
   if(hours.length<6)return $('forecast').replaceChildren(el('p',outsideFailed?'Får ikke hentet været fra Meteorologisk institutt. Prøver igjen av seg selv.':'Henter været fra Meteorologisk institutt …'));
   const last=hours.length-1,rain=hours.slice(0,last).map(h=>h.rain),periods=wetPeriods(hours.slice(0,last)),sentence=rainSentence(hours,periods);
-  $('forecast').innerHTML='<h2><span>'+sentence+'</span><small>'+(outside.place===CITY?'Stavanger, neste ':'Neste ')+last+' timer. Meteorologisk institutt'+(outside.updated?', oppdatert kl. '+clock(outside.updated):'')+'</small></h2><svg role="img"></svg>';
+  $('forecast').innerHTML='<h2><span>'+sentence+'</span><small>'+(small.matches?(outside.place===CITY?'Stavanger. ':''):(outside.place===CITY?'Stavanger, neste ':'Neste ')+last+' timer. ')+'Meteorologisk institutt'+(outside.updated?(small.matches?', kl. ':', oppdatert kl. ')+clock(outside.updated):'')+'</small></h2><svg role="img"></svg>';
   /* Tegnes i den plassen kortet har fått. På store skjermer blir også teksten større. */
   const svg=$('forecast').querySelector('svg'),scale=Math.max(1,Math.min(1.7,svg.clientWidth/620,svg.clientHeight/270)),width=svg.clientWidth/scale,height=svg.clientHeight/scale;
   svg.setAttribute('viewBox','0 0 '+width+' '+height);
@@ -345,14 +367,14 @@ function showForecast(){
   const left=narrow?80:104,right=width-22,x=i=>left+(right-left)*i/last,slot=(right-left)/last;
   const text=(px,py,t,c)=>'<text x="'+px.toFixed(1)+'" y="'+py.toFixed(1)+'" class="'+(c||'')+'">'+t+'</text>';
   /* Radene regnes nedenfra: klokkeslett, vind, sjanse for nedbør, nedbør. Temperaturen får resten. */
-  const chances=hours.some(h=>h.chance!=null),windRow=height-30,chanceRow=windRow-24,floor=(chances?chanceRow:windRow)-22,top=40,rainHeight=(floor-top)*.38;
+  const chances=hours.some(h=>h.chance!=null),windRow=height-30,chanceRow=windRow-24,floor=(chances?chanceRow:windRow)-22,top=40,rainHeight=(floor-top)*.45;
   let marks='';
   /* Blå bakgrunn gjennom hele grafen i timene med nedbør. */
   for(const p of periods)marks+='<rect x="'+x(p.from)+'" y="'+(top-4)+'" width="'+(p.to-p.from)*slot+'" height="'+(floor-top+4)+'" rx="4" fill="#7db4dc" fill-opacity=".13"/>';
 
   const temps=hours.map(h=>h.temp),low=Math.min(...temps),high=Math.max(...temps);
   /* Minst seks grader i høyden, så små endringer ikke ser dramatiske ut. */
-  const span=Math.max(6,high-low),base=(low+high-span)/2,bottom=floor-rainHeight-22,y=t=>bottom-(bottom-top-24)*(t-base)/span;
+  const span=Math.max(6,high-low),base=(low+high-span)/2,bottom=floor-rainHeight-(small.matches?6:22),y=t=>bottom-(bottom-top-24)*(t-base)/span;
   marks+=text(0,(top+bottom)/2+10,'°C','soft row')+text(0,floor-3,narrow?'mm/time':'Nedbør mm/t','soft row')+text(0,windRow,narrow?'Vind':'Vind m/s','soft row')+(chances?text(0,chanceRow,'Sjanse %','soft row'):'');
   if(base<0&&base+span>0)marks+='<path d="M'+left+' '+y(0)+'H'+right+'" stroke="#e2d4d0" stroke-opacity=".35"/>'+text(left-16,y(0)+4,'0°','soft');
   marks+='<path d="M'+hours.map((h,i)=>x(i).toFixed(1)+' '+y(h.temp).toFixed(1)).join('L')+'" fill="none" stroke="#c99a80" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
@@ -400,8 +422,8 @@ function showWaste(){
   const what=types.length?types.join(', ')+' og '+last:last;
   /* Fra kl. 15 dagen før er det på tide å sette ut dunkene. */
   if(days===0||days===1&&now.getHours()>=15)box.className='soon';
-  const when=days===0?'i dag':days===1?'i morgen':next.date.toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long'});
-  box.replaceChildren(days<2?'Tømmes ':'Neste tømming ',el('b',when),': '+what);
+  const when=days===0?'i dag':days===1?'i morgen':next.date.toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:small.matches?'short':'long'});
+  box.replaceChildren(days<2?'Tømmes ':small.matches?'Tømming ':'Neste tømming ',el('b',when),': '+what);
   if(left(all[all.length-1])<14)box.append(el('small','Tømmekalenderen må snart fornyes'));
 }
 /* Prisen Tibber viser nå, og det strømmen faktisk koster med Norgespris og nettleie. Nettbrettet kobles til Tibber på strømsiden. Uten det vises ingenting. */
