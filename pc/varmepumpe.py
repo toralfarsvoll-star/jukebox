@@ -11,9 +11,10 @@
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
-Er det under 10 grader ute, brukes bare 2 og 3.
+Er det under 10 grader ute når pumpen varmer, brukes bare 2 og 3.
 «Raskere varme» setter viften på 3 til ønsket temperatur er nådd, og så tilbake.
-Er det veldig kaldt, begynner den på 4, i høyst en halvtime.
+Er det langt igjen, begynner den på 4, i høyst en halvtime.
+Kjøling virker på samme måte, bare motsatt vei.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
 Innloggingen ligger kun på denne PC-en, i ~/.config/varmepumpe/config.json.
 Siden har ingen innlogging. Alle på hjemmenettet kan styre pumpen der.
@@ -71,8 +72,10 @@ MIN_DEGREES, MAX_DEGREES = 17, 30
 FIRST_RETRY, MAX_RETRY = 60, 3600
 # Styring etter Tapo. Rommet svarer tregt, så pumpen flyttes høyst én grad hver halvtime.
 ROOM_MIN, ROOM_MAX = 17, 25
+# Moduser som kan styres etter Tapo. Pumpen må opp for å varme mer, og ned for å kjøle mer.
+DIRECTION = {"HEAT": 1, "COOL": -1}
 # Foreslås på siden til noen har valgt noe annet.
-USUAL_ROOM = 22.5
+USUAL_ROOM = {"HEAT": 22.5, "COOL": 23}
 STEP_EVERY = 1800
 CLOSE_ENOUGH = 0.5
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
@@ -85,8 +88,9 @@ FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
 BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
 # Mangler det så mange grader, brukes styrke 4 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
 STRONG_FAN, STRONG_FROM, STRONG_UNTIL, STRONG_FOR = "MEDIUM_HIGH", 2.5, 1.5, 1800
-# Pumpen settes aldri lenger unna ønsket romtemperatur enn dette, og aldri over AUTO_MAX.
-BELOW, ABOVE, AUTO_MAX = 2, 6, 28
+# Så mange grader kan pumpen settes forbi ønsket romtemperatur for å varme eller kjøle mer, og så mange andre veien.
+MORE, LESS = 6, 2
+AUTO_MAX = {"HEAT": 28, "COOL": 30}
 # Huben kan vise en død sensor som tilkoblet. Står alt helt stille så lenge, stoler vi ikke på den.
 OLD_READING, FROZEN_READING = 1200, 6 * 3600
 STATUS = {"ON": "på", "OFF": "av"}
@@ -269,32 +273,39 @@ def set_degrees(text):
         return 1
 
 
-def limits(target):
-    return max(MIN_DEGREES, round(target) - BELOW), min(AUTO_MAX, round(target) + ABOVE)
+def limits(mode, target):
+    below, above = (LESS, MORE) if mode == "HEAT" else (MORE, LESS)
+    return max(MIN_DEGREES, round(target) - below), min(AUTO_MAX[mode], round(target) + above)
 
 
-def first_setpoint(target, room, pump_reads):
+def first_setpoint(mode, target, room, pump_reads):
     """Pumpens føler viser noe annet enn Tapo, så forskjellen legges til med en gang."""
-    low, high = limits(target)
+    low, high = limits(mode, target)
     return max(low, min(high, int(target + (pump_reads - room) + 0.5)))
 
 
-def next_setpoint(target, room, earlier, setpoint):
+def left(mode, target, room, earlier):
+    """Hvor mange grader som mangler, og hvor mye nærmere rommet er kommet. Likt for varme og kjøling."""
+    way = DIRECTION[mode]
+    return (target - room) * way, (room - earlier) * way
+
+
+def next_setpoint(mode, target, room, earlier, setpoint):
     """Én grad opp eller ned når rommet er for langt unna, og ikke alt er på vei dit."""
-    missing, change = target - room, room - earlier
+    missing, change = left(mode, target, room, earlier)
     step = 0
     if missing >= CLOSE_ENOUGH and change < 0.2:
-        step = 1
+        step = DIRECTION[mode]
     elif missing <= -CLOSE_ENOUGH and change > -0.2:
-        step = -1
-    low, high = limits(target)
+        step = -DIRECTION[mode]
+    low, high = limits(mode, target)
     return max(low, min(high, setpoint + step))
 
 
-def next_fan(target, room, earlier, fan, unchanged_for, weak, lowest=0):
+def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
     """Laveste styrke som holder. weak er styrkene som nylig viste seg for svake."""
     level = ROOM_FANS.index(fan)
-    missing, change = target - room, room - earlier
+    missing, change = left(mode, target, room, earlier)
     if level < lowest:
         return ROOM_FANS[lowest]
     if missing >= CLOSE_ENOUGH and change < 0.2:
@@ -315,7 +326,8 @@ class Room:
         self.same_since = time.time()
         saved = json.loads(ROOM_STATE.read_text()) if ROOM_STATE.exists() else {}
         self.target = saved.get("target")
-        self.last_target = saved.get("last_target", USUAL_ROOM)
+        self.last_target = {**USUAL_ROOM, **saved.get("last_target", {})}
+        self.mode = saved.get("mode")
         self.fan_auto = saved.get("fan_auto", False)
         # Under «Raskere varme»: viften som gjaldt før, og når den begynte.
         self.boost = saved.get("boost")
@@ -325,7 +337,7 @@ class Room:
         self.note = saved.get("note", "")
 
     def save(self):
-        names = ("target", "last_target", "fan_auto", "boost", "sent", "too_weak", "note")
+        names = ("target", "mode", "last_target", "fan_auto", "boost", "sent", "too_weak", "note")
         ROOM_STATE.write_text(json.dumps({name: getattr(self, name) for name in names}))
 
     async def read(self, session):
@@ -344,6 +356,10 @@ class Room:
 
     def own(self):
         return next((sensor for sensor in self.sensors if sensor["name"] == self.sensor), None)
+
+    def outside(self):
+        """Sensoren som har «ute» som eget ord i navnet. Vises ved siden av pumpens egen føler ute."""
+        return next((sensor for sensor in self.sensors if "ute" in sensor["name"].lower().split()), None)
 
     def temperature(self):
         """Målingen i rommet, eller None når den ikke er til å stole på."""
@@ -383,7 +399,9 @@ class Room:
         self.save()
 
     def check(self, reported):
-        """Ser om noen andre har endret temperaturen eller viften. Da skal deres valg gjelde."""
+        """Ser om noen andre har endret temperaturen, viften eller modusen. Da skal deres valg gjelde."""
+        if self.target is not None and reported["mode"] not in (None, self.mode):
+            self.stop(f"Modusen ble endret i appen eller med fjernkontrollen kl. {datetime.now():%H:%M}, så PC-en sluttet å justere.")
         for field, name, stop in (("temperature", "Temperaturen", self.stop), ("fan", "Viften", self.stop_fan)):
             sent, now = self.sent.get(field), reported[field]
             if not sent or now is None:
@@ -426,7 +444,11 @@ class Pump:
 
     @staticmethod
     def reported(device):
-        return {"temperature": device.ac_temperature, "fan": device.ac_fan_mode.name}
+        return {
+            "temperature": device.ac_temperature,
+            "fan": device.ac_fan_mode.name,
+            "mode": None if device.ac_mode == ToshibaAcMode.NONE else device.ac_mode.name,
+        }
 
     async def connect(self):
         self.manager = create_manager(self.config)
@@ -501,11 +523,12 @@ class Pump:
                     print(f"Justerte ikke: {error}", flush=True)
                 await asyncio.sleep(60)
 
-    def heating(self):
+    def can_follow(self):
+        """Pumpen er på og varmer eller kjøler vanlig, så den kan styres etter Tapo."""
         device = self.device
         return (
             device.ac_status == ToshibaAcStatus.ON
-            and device.ac_mode == ToshibaAcMode.HEAT
+            and device.ac_mode.name in DIRECTION
             and device.ac_merit_a != ToshibaAcMeritA.HEATING_8C
         )
 
@@ -514,19 +537,19 @@ class Pump:
             room = self.room
             if self.connected():
                 room.check(self.reported(self.device))
-            if not self.connected() or not self.heating() or room.waiting():
+            if not self.connected() or not self.can_follow() or room.waiting():
                 return
             now = room.temperature()
             if room.boost and (
                 room.target is None
-                or now is not None and now >= room.target
+                or now is not None and self.missing(now) <= 0
                 or time.time() - room.boost["at"] > BOOST_FOR
             ):
                 return await self.end_boost()
             if room.target is None or now is None:
                 return
             if room.boost and room.boost["strong"] and (
-                room.target - now <= STRONG_UNTIL or time.time() - room.boost["at"] > STRONG_FOR
+                self.missing(now) <= STRONG_UNTIL or time.time() - room.boost["at"] > STRONG_FOR
             ):
                 room.boost["strong"] = False
                 await self.move("fan", BOOST_FAN)
@@ -540,9 +563,12 @@ class Pump:
             if not await tries[0](now):
                 await tries[1](now)
 
+    def missing(self, now):
+        return left(self.room.mode, self.room.target, now, now)[0]
+
     async def adjust_setpoint(self, now):
         room = self.room
-        setpoint = next_setpoint(room.target, now, room.half_hour_ago(), room.sent["temperature"]["value"])
+        setpoint = next_setpoint(room.mode, room.target, now, room.half_hour_ago(), room.sent["temperature"]["value"])
         return await self.move("temperature", setpoint)
 
     async def adjust_fan(self, now):
@@ -551,20 +577,25 @@ class Pump:
             return False
         fan = room.sent["fan"]["value"]
         unchanged_for = time.time() - room.changed_at("fan")
-        wanted = next_fan(room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak(), self.lowest_fan())
+        wanted = next_fan(room.mode, room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak(), self.lowest_fan())
         if ROOM_FANS.index(wanted) > ROOM_FANS.index(fan):
             room.too_weak[fan] = time.time()
         return await self.move("fan", wanted)
 
     async def start_fan(self):
         """Begynner på den styrken viften har. Står den på noe annet enn 1 til 3, får den stå."""
-        fan = self.device.ac_fan_mode.name
+        boost, self.room.boost = self.room.boost, None
+        fan = boost["fan"] if boost else self.device.ac_fan_mode.name
         self.room.fan_auto = fan in ROOM_FANS
         self.room.too_weak = {}
         if self.room.fan_auto:
-            await self.move("fan", ROOM_FANS[max(ROOM_FANS.index(fan), self.lowest_fan())])
+            fan = ROOM_FANS[max(ROOM_FANS.index(fan), self.lowest_fan())]
+        if self.room.fan_auto or boost:
+            await self.move("fan", fan)
 
     def lowest_fan(self):
+        if self.device.ac_mode != ToshibaAcMode.HEAT:
+            return 0
         outside = self.device.ac_outdoor_temperature
         return 1 if outside is None or outside < COLD_OUTSIDE else 0
 
@@ -592,18 +623,19 @@ class Pump:
         room = self.room
         if type(target) not in (int, float) or not ROOM_MIN <= target <= ROOM_MAX or target * 2 % 1:
             raise Refused("Ugyldig temperatur.")
-        if not self.heating():
-            raise Refused("Pumpen må stå på varme for å styres etter Tapo.")
+        if not self.can_follow():
+            raise Refused("Pumpen må stå på varme eller kjøling for å styres etter Tapo.")
+        mode = self.device.ac_mode.name
         now, pump_reads = room.temperature(), self.device.ac_indoor_temperature
         if now is None:
             raise Refused("Mangler en fersk måling fra Tapo-sensoren.")
-        wanted = self.device.ac_temperature if pump_reads is None else first_setpoint(target, now, pump_reads)
-        low, high = limits(target)
+        wanted = self.device.ac_temperature if pump_reads is None else first_setpoint(mode, target, now, pump_reads)
+        low, high = limits(mode, target)
         started = room.target is None
-        room.target = room.last_target = target
+        room.target, room.mode, room.last_target[mode] = target, mode, target
         room.note = ""
         await self.move("temperature", max(low, min(high, wanted)))
-        if started and not room.boost:
+        if started:
             await self.start_fan()
         room.save()
 
@@ -627,12 +659,12 @@ class Pump:
             raise Refused("Velg ønsket temperatur etter Tapo først.")
         if now is None:
             raise Refused("Mangler en fersk måling fra Tapo-sensoren.")
-        if now >= room.target:
-            raise Refused("Rommet er alt varmt nok.")
+        if self.missing(now) <= 0:
+            raise Refused("Rommet har alt nådd ønsket temperatur.")
         fan = self.device.ac_fan_mode.name
         if fan in ("MEDIUM_HIGH", "HIGH"):
             raise Refused("Viften står alt høyere enn 3.")
-        strong = room.target - now >= STRONG_FROM
+        strong = self.missing(now) >= STRONG_FROM
         room.boost, room.note = {"fan": fan, "at": time.time(), "strong": strong}, ""
         await self.move("fan", STRONG_FAN if strong else BOOST_FAN)
 
@@ -644,10 +676,11 @@ class Pump:
         room = self.room
         measured = {
             "tapo": room.own(),
+            "tapoOutside": room.outside(),
             "measured": room.updated,
             "sensor": room.sensor,
             "room": room.target,
-            "suggested": room.last_target,
+            "suggested": room.last_target.get(self.device.ac_mode.name) if self.device else None,
             "pending": room.waiting(),
             "roomMin": ROOM_MIN,
             "roomMax": ROOM_MAX,
@@ -663,14 +696,15 @@ class Pump:
             "connected": True,
             "updated": self.updated,
             "on": device.ac_status == ToshibaAcStatus.ON,
-            "mode": show(device.ac_mode, MODES),
+            "mode": device.ac_mode.name,
+            "modeName": show(device.ac_mode, MODES),
             "frost": device.ac_merit_a == ToshibaAcMeritA.HEATING_8C,
             "temperature": device.ac_temperature,
             "min": MIN_DEGREES,
             "max": MAX_DEGREES,
             "indoor": device.ac_indoor_temperature,
             "outdoor": device.ac_outdoor_temperature,
-            "heating": self.heating(),
+            "canFollow": self.can_follow(),
             **measured,
             "fan": device.ac_fan_mode.name,
             "swing": device.ac_swing_mode.name,
@@ -717,6 +751,9 @@ class Pump:
             elif field == "fan" and value in FANS:
                 self.room.stop_fan()
                 sending = device.set_ac_fan_mode(ToshibaAcFanMode[value])
+            elif field == "mode" and value in DIRECTION:
+                self.room.stop()
+                sending = device.set_ac_mode(ToshibaAcMode[value])
             elif field == "swing" and value in [mode.name for mode in self.swings()]:
                 sending = device.set_ac_swing_mode(ToshibaAcSwingMode[value])
             else:
