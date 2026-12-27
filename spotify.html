@@ -164,7 +164,15 @@ let player,deviceId,state=null,stateAt=0,seeking=false,here=false;
 /* Siden ligger i en ramme på startsiden, og er skjult når startsiden vises. Musikken fortsetter da. */
 const hidden=()=>document.hidden||!!frameElement&&frameElement.hidden;
 /* Startsiden viser det som høres her, og har en egen stoppknapp. Musikk på andre enheter vises ikke der. */
-function tell(){if(parent.nowPlaying)parent.nowPlaying(here&&state&&!state.paused?state.name+(state.artist?' · '+state.artist:''):null,()=>player.pause())}
+function tell(){if(parent.nowPlaying)parent.nowPlaying(here&&state&&!state.paused?state.name+(state.artist?' · '+state.artist:''):null,()=>player.pause(),state&&state.again)}
+/* Startknappen på startsiden: fortsett der vi slapp, eller start den samme sangen i den samme listen på nytt. */
+async function resume(){
+  const from=parent.toStart&&parent.toStart();
+  if(!from||!deviceId)return;
+  player.activateElement();
+  if(here&&state)return player.resume();
+  try{await control('PUT','play',{},from.again)}catch(e){parent.startFailed();toast(e.message)}
+}
 
 let toastTimer;
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
@@ -436,15 +444,17 @@ async function awake(){
 
 window.onSpotifyWebPlaybackSDKReady=()=>{
   player=new Spotify.Player({name:'Nettbrettet',volume:1,getOAuthToken:cb=>token().then(cb).catch(()=>{shown=null;render()})});
-  player.addListener('ready',e=>deviceId=e.device_id);
+  player.addListener('ready',e=>{deviceId=e.device_id;resume()});
   player.addListener('not_ready',()=>{deviceId=null;toast('Mistet forbindelsen')});
   for(const n of ['initialization_error','authentication_error','account_error','playback_error'])player.addListener(n,e=>toast(e.message));
-  player.addListener('autoplay_failed',()=>toast('Trykk på spill for å starte lyden'));
+  player.addListener('autoplay_failed',()=>{if(parent.startFailed)parent.startFailed();toast('Trykk på spill for å starte lyden')});
   player.addListener('player_state_changed',s=>{
     const c=s&&s.track_window.current_track;here=!!c;
     if(!c){tell();return poll()}
     update({name:c.name,artist:names(c.artists),album:c.album.name||'',images:c.album.images||[],uris:[c.uri,c.linked_from&&c.linked_from.uri],
-      paused:s.paused,position:s.position,duration:s.duration,shuffle:s.shuffle,remote:''});
+      paused:s.paused,position:s.position,duration:s.duration,shuffle:s.shuffle,remote:'',
+      /* Bare lister og album kan startes på en bestemt sang. Ellers starter sangen alene. */
+      again:/^spotify:(playlist|album):/.test(s.context&&s.context.uri)?{context_uri:s.context.uri,offset:{uri:c.uri}}:{uris:[c.uri]}});
   });
   player.connect();
 };

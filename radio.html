@@ -123,7 +123,7 @@ function stop(){select(null);audio.pause();audio.removeAttribute('src');audio.lo
 function play({name,url}){
   select(name);store.set('last',name);show(name,'Kobler til …');
   audio.src=url;
-  audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError'){$('state').textContent='Trykk på kanalen for å starte';tell(null)}});
+  audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError'){$('state').textContent='Trykk på kanalen for å starte';tell(null);parent.startFailed&&parent.startFailed()}});
   if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'Direkte'});
     for(const a of ['pause','stop'])try{navigator.mediaSession.setActionHandler(a,stop)}catch(e){}
@@ -159,7 +159,7 @@ function toggleFavorite(name){
 for(const c of CHANNELS)$(c.list).append(row(c,c.label));
 showFavorites();
 addEventListener('pagehide',stop);
-addEventListener('pageshow',()=>{if(frameElement&&frameElement.hidden)return;const c=CHANNELS.find(c=>c.url&&c.name===store.get('last'));if(c)play(c)});
+addEventListener('pageshow',()=>{if(frameElement&&frameElement.hidden&&!parent.toStart())return;const c=CHANNELS.find(c=>c.url&&c.name===store.get('last'));if(c)play(c)});
 </script>
 </body>
 </html>
