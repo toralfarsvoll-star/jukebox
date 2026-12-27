@@ -45,7 +45,11 @@ body{min-height:100%;display:flex;padding-bottom:calc(var(--bar) + 8px);color:#e
 #waste b,#usage b,#power b{font-weight:600;color:#e2d4d0}
 #waste.soon{background:#d3b076;color:#1a151e;font-size:24px}
 #waste.soon b{color:inherit}
-#waste small{display:block;font-size:14px}
+#waste small,#peak small{display:block;font-size:14px}
+/* Varsel om effekttopp. Tar plassen til forbruket og prisen mens det står der, så siden ikke blir høyere. */
+#peak{padding:8px 18px;border-radius:16px;background:#d9937a;color:#1a151e;font-size:20px;font-weight:600;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}
+#peak small{font-weight:500}
+#peak:empty,#peak:not(:empty)~div{display:none}
 /* Værkortet fyller det som er ledig mellom tallene og knappene. */
 #forecast{flex:1 0 auto;display:flex;flex-direction:column;width:min(1500px,100% - 24px);max-height:max(420px,min(760px,95vw));margin:8px auto 0;padding:12px 20px 8px;border-radius:16px;background:#26202bd9;pointer-events:none}
 #forecast h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;margin-bottom:8px;font-size:clamp(18px,3vmin,26px);font-weight:600;line-height:1.3}
@@ -116,7 +120,8 @@ html{--link:clamp(40px,(100vw - 240px)/var(--n),76px)}
   #lines{gap:0 10px;margin:5px 8px 0}
   #waste,#usage,#power{padding:1px 0;font-size:14px}
   #waste.soon{padding:4px 12px;font-size:15px}
-  #waste small{font-size:12px}
+  #waste small,#peak small{font-size:12px}
+  #peak{padding:4px 12px;font-size:15px;line-height:1.25}
   #forecast{width:calc(100% - 20px);margin-top:6px;padding:8px 12px 5px}
   #forecast h2{margin-bottom:4px;font-size:16px;line-height:1.25}
   #forecast h2 small{font-size:12px}
@@ -129,7 +134,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <body>
 <div id="home">
 <div id="temps"></div>
-<div id="lines"><div id="waste" role="status"></div><div id="usage"></div><div id="power"></div></div>
+<div id="lines"><div id="waste" role="status"></div><div id="peak" role="status"></div><div id="usage"></div><div id="power"></div></div>
 <div id="forecast"></div>
 <nav id="more"><a href="#enheter">Andre enheter</a><a href="#kilder">Kilder</a></nav>
 </div>
@@ -149,7 +154,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </div>
 </div>
 <div id="hint" role="status"></div>
-<script src="tibber.js?v=2"></script>
+<script src="tibber.js?v=3"></script>
 <script src="vaertegn.js?v=1"></script>
 <script>
 /* Nye sider legges til her. Alle får en like stor knapp. */
@@ -229,7 +234,7 @@ function showFrame(){
   }
   showSound();
   /* Oppsettet kan være endret på siden vi kommer fra. Målingen av strøm er bare i gang når den vises. */
-  if(away&&!was){usage.stop();$('usage').replaceChildren()}
+  if(away&&!was){usage.stop();watchPeak(null);$('usage').replaceChildren();$('peak').replaceChildren()}
   if(was&&!away){loadAll();usage.start()}
 }
 /* Kalles av siden i rammen: hva som høres nå, hvordan det stoppes, og det siden trenger for å starte det igjen. Uten navn er det stille. */
@@ -435,12 +440,24 @@ function showPower(){
 }
 /* Forbruket akkurat nå, fra Pulse. Tallet byttes høyst hvert tiende sekund, så siden er rolig. Mangler målingen, vises ingenting. */
 let usageShown=0;
+const watchPeak=tibber.peakWatch();
 const usage=tibber.live(d=>{
-  if(!d){usageShown=0;return $('usage').replaceChildren()}
+  const peak=watchPeak(d);
+  if(!d){usageShown=0;showPeak(null);return $('usage').replaceChildren()}
   if(Date.now()-usageShown<10e3)return;
   usageShown=Date.now();
+  showPeak(peak);
   $('usage').replaceChildren('Bruker nå ',el('b',tibber.power(d.power)),', '+Math.round(d.accumulatedConsumption)+' kWh i dag');
 });
+/* Kommer bare når timen kan heve trinnet i nettleien, og det fortsatt går an å gjøre noe med det. */
+function showPeak(p){
+  const before=$('peak').offsetHeight;
+  if(!p)$('peak').replaceChildren();
+  else $('peak').replaceChildren('Timen ligger an til '+p.kwh.toLocaleString('nb-NO',{maximumFractionDigits:1})+' kW',
+    el('small','Skru av noe til kl. '+tibber.hour(p.until)+'. Kan spare '+p.extra+' kr i nettleie.'));
+  /* Grafen får litt mer eller mindre plass når varselet kommer og går. */
+  if(before!==$('peak').offsetHeight)showForecast();
+}
 /* Hver del tegnes for seg, så en feil i én ikke skjuler resten. */
 const showTemps=()=>{for(const show of [showInside,showWaste,showPower,showForecast])try{show()}catch(e){console.error(e)}};
 async function fetchInside(url){
@@ -488,7 +505,7 @@ function readForecast(place,expires,body){
     })};
 }
 /* Hver del kan feile for seg. Da beholdes det siste svaret, og resten av siden virker som før. */
-const loadTemps=()=>{for(const load of [loadOutside,tibber.loadPrices])load().catch(()=>{}).then(showTemps)};
+const loadTemps=()=>{for(const load of [loadOutside,tibber.loadPrices,tibber.loadPeaks])load().catch(()=>{}).then(showTemps)};
 const loadMeasured=()=>loadInside().catch(()=>{}).then(showTemps),loadAll=()=>{loadMeasured();loadTemps()};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
 takeLink();showTemps();loadAll();showFrame();
