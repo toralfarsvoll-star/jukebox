@@ -2,6 +2,10 @@
 <html lang="nb">
 <head>
 <meta charset="utf-8">
+<script>
+/* Siden vises i en ramme på startsiden, så lyden fortsetter når man går dit. */
+if(top===self)location.replace('./?side=radio#radio');
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a151e">
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,10 +52,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
-<a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+<a href="./#" target="_top" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
 <h1>Radio</h1>
-<a class="to" href="spotify.html"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Musikk</a>
-<a class="to" href="jukebox.html"><img src="hjem-jukebox.svg" alt="">Jukebox</a>
+<a class="to" href="./#musikk" target="_top"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Musikk</a>
+<a class="to" href="jukebox.html" target="_top"><img src="hjem-jukebox.svg" alt="">Jukebox</a>
 </header>
 <main>
 <section id="favorites" hidden><h2>Favoritter</h2><div class="list" id="favorite"></div></section>
@@ -112,18 +116,20 @@ const readFavorites=()=>{try{const f=JSON.parse(store.get('favorites'));return A
 let favorites=readFavorites();
 
 function show(name,state){$('bar').hidden=!name;$('now').textContent=name||'';$('state').textContent=state||''}
-function select(name){current=name;document.querySelectorAll('.channel').forEach(c=>c.classList.toggle('on',c.dataset.name===name))}
+/* Startsiden viser hva som spilles, og har en egen stoppknapp. */
+const tell=name=>{if(parent.nowPlaying)parent.nowPlaying(name,stop)};
+function select(name){current=name;tell(name);document.querySelectorAll('.channel').forEach(c=>c.classList.toggle('on',c.dataset.name===name))}
 function stop(){select(null);audio.pause();audio.removeAttribute('src');audio.load();show()}
 function play({name,url}){
   select(name);store.set('last',name);show(name,'Kobler til …');
   audio.src=url;
-  audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError')$('state').textContent='Trykk på kanalen for å starte'});
+  audio.play().catch(e=>{if(current===name&&e.name==='NotAllowedError'){$('state').textContent='Trykk på kanalen for å starte';tell(null)}});
   if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'Direkte'});
     for(const a of ['pause','stop'])try{navigator.mediaSession.setActionHandler(a,stop)}catch(e){}
   }
 }
-audio.onplaying=()=>{if(current)$('state').textContent='Direkte'};
+audio.onplaying=()=>{if(current){$('state').textContent='Direkte';tell(current)}};
 audio.onwaiting=()=>{if(current)$('state').textContent='Kobler til …'};
 /* En direktesending har ingen slutt, så «ended» betyr at forbindelsen er brutt. */
 audio.onerror=audio.onended=()=>{if(current){select(null);$('state').textContent='Får ikke kontakt med kanalen. Prøv igjen.'}};
@@ -153,7 +159,7 @@ function toggleFavorite(name){
 for(const c of CHANNELS)$(c.list).append(row(c,c.label));
 showFavorites();
 addEventListener('pagehide',stop);
-addEventListener('pageshow',()=>{const c=CHANNELS.find(c=>c.url&&c.name===store.get('last'));if(c)play(c)});
+addEventListener('pageshow',()=>{if(frameElement&&frameElement.hidden)return;const c=CHANNELS.find(c=>c.url&&c.name===store.get('last'));if(c)play(c)});
 </script>
 </body>
 </html>
