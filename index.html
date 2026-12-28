@@ -184,39 +184,49 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <script src="tibber.js?v=5"></script>
 <script src="vaertegn.js?v=1"></script>
 <script>
-/* Nye sider legges til her. Alle får en like stor knapp. */
+/* Nye sider legges til her. Alle får en like stor knapp. Med sides deler flere sider én knapp: den åpner den som ble brukt sist,
+   og sidene har selv et valg øverst (.choice) for å bytte. */
 const PAGES=[
   {name:'Jukebox',href:'jukebox.html',image:'hjem-jukebox.svg'},
-  {name:'Radio',href:'#radio',image:'hjem-radio.svg'},
-  {name:'Musikk',href:'#musikk',image:'hjem-musikk.svg'},
+  {name:'Lytt',sides:['radio','musikk'],image:'hjem-lytt.svg'},
   {name:'Vær',href:'#vaer',image:'hjem-vaer.svg'},
-  {name:'Nyheter',href:'#nyheter',image:'hjem-nyheter.svg'},
+  {name:'Aktuelt',sides:['nyheter','trafikk'],image:'hjem-nyheter.svg'},
   {name:'Strøm',href:'#strom',image:'hjem-strom.svg'},
   {name:'Varme',href:'#varmepumpe',image:'hjem-varme.svg'},
-  {name:'Trafikk',href:'#trafikk',image:'hjem-trafikk.svg'},
   {name:'Torrents',href:'#torrents',image:'hjem-torrents.svg'}
 ];
 const $=id=>document.getElementById(id);
 
+/* Hvilken av sidene bak en felles knapp som ble brukt sist, huskes på enheten. */
+function lastOf(p){let name;try{name=localStorage.getItem('last_side_'+p.sides[0])}catch(e){}return p.sides.includes(name)?name:p.sides[0]}
+function remember(page){
+  const name=page.slice(1),i=PAGES.findIndex(p=>p.sides&&p.sides.includes(name));
+  if(i<0)return;
+  $('links').children[i].href=page;
+  try{localStorage.setItem('last_side_'+PAGES[i].sides[0],name)}catch(e){}
+}
 document.documentElement.style.setProperty('--n',PAGES.length);
 for(const p of PAGES){
   const a=document.createElement('a'),img=document.createElement('img'),t=document.createElement('span');
-  a.className='page';a.href=p.href;a.draggable=false;img.src=p.image;img.alt='';t.textContent=p.name;
+  a.className='page';a.href=p.href||'#'+lastOf(p);a.draggable=false;img.src=p.image;img.alt='';t.textContent=p.name;
   a.append(img,t);$('links').append(a);
 }
 /* Sidene åpnes i en ramme over startsiden, så radio og musikk fortsetter når man bytter side. Bare jukeboksen åpnes for seg selv
    og stopper lyden, siden den har sin egen spiller.
    Øk ?v= når radio.html eller spotify.html endres, ellers kan nettleseren vise den gamle i opptil ti minutter. */
-const FRAMES={'#radio':'radio.html?v=4','#musikk':'spotify.html?v=3'};
+const FRAMES={'#radio':'radio.html?v=5','#musikk':'spotify.html?v=4'};
 /* sound er det som høres nå, last er det som sist hørtes (huskes på enheten), og starting er det som er på vei til å starte. */
 /* frame er radio eller musikk, og blir stående skjult. side er en av de andre sidene, og fjernes når den lukkes. */
 const SIDES=['vaer','nyheter','strom','varmepumpe','trafikk','torrents','enheter','kilder'];
+/* Øk tallet når siden må være like ny som denne filen, ellers kan nettleseren vise den gamle i opptil ti minutter. */
+const VERSIONS={nyheter:2,trafikk:2};
 let frame=null,side=null,away=false,sound=null,starting=null,last=null,quiet,late;
 try{last=JSON.parse(localStorage.getItem('last_sound'))}catch(e){}
 if(!last||!FRAMES[last.page])last=null;
 function closeFrame(){const old=frame;frame=null;if(old)old.remove()}
 function openFrame(page,hidden){
-  closeFrame();
+  /* Også når lyden startes fra startsiden. Ellers kunne «Lytt» åpnet den andre siden og stoppet det som spilles. */
+  closeFrame();remember(page);
   frame=document.createElement('iframe');frame.id='frame';frame.dataset.page=page;frame.hidden=hidden;frame.title=page==='#radio'?'Radio':'Musikk';
   frame.allow='autoplay; encrypted-media; fullscreen; screen-wake-lock';frame.src=FRAMES[page];document.body.append(frame);
 }
@@ -224,7 +234,7 @@ function openFrame(page,hidden){
 function tidy(){if(frame&&frame.hidden&&!sound&&frame.dataset.page==='#radio')closeFrame()}
 function openSide(name){
   side=document.createElement('iframe');side.dataset.page='#'+name;side.title=name;side.allow='geolocation; clipboard-write; fullscreen; screen-wake-lock';
-  side.src=name+'.html';document.body.append(side);side.onload=prepareSide;
+  side.src=name+'.html'+(VERSIONS[name]?'?v='+VERSIONS[name]:'');document.body.append(side);side.onload=prepareSide;
   /* Vi venter ikke på bilder og kart. Lenkene må virke med en gang. */
   const mine=side,timer=setInterval(()=>{if(side!==mine||prepareSide())clearInterval(timer)},30);
 }
@@ -249,6 +259,7 @@ function showFrame(){
   const page=location.hash,open=!!FRAMES[page],name=SIDES.find(n=>'#'+n===page),was=away;
   away=open||!!name;
   $('home').inert=away;document.body.classList.toggle('away',away);document.body.classList.toggle('player',open);showLevels(false);
+  remember(page);
   for(const a of $('links').children)if(a.hash&&a.hash===page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   if(away)$('goHome').removeAttribute('aria-current');else $('goHome').setAttribute('aria-current','page');
   $('goBack').disabled=!away;

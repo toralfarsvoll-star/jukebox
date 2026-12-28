@@ -16,7 +16,11 @@ header,main{max-width:1240px;margin:0 auto}
 header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
 header a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#352b3a}
 header svg{width:24px;height:24px;fill:#e2d4d0}
-h1{font-size:28px;font-weight:600}
+/* Nyheter og trafikk deler én knapp på linjen nederst. Valget er likt på begge sidene, så det står stille når man bytter. */
+.choice{display:flex;gap:4px;padding:4px;border-radius:28px;background:#26202b}
+header .choice a{gap:8px;width:auto;padding:0 20px 0 12px;border-radius:24px;background:none;color:#ae9ca7;font-size:18px;font-weight:600;text-decoration:none}
+header .choice a[aria-current]{background:#65516c;color:#e2d4d0}
+.choice img{width:32px;height:32px}
 .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 20px;align-items:start}
 h2{font-size:18px;font-weight:600}
 .status{margin-bottom:10px;font-size:14px;color:#ae9ca7}
@@ -47,7 +51,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <body>
 <header>
 <a href="./" aria-label="Til startsiden"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
-<h1>Nyheter</h1>
+<nav class="choice" aria-label="Velg side">
+<a href="nyheter.html" aria-current="page"><img src="hjem-nyheter.svg" alt="">Nyheter</a>
+<a href="trafikk.html"><img src="hjem-trafikk.svg" alt="">Trafikk</a>
+</nav>
 </header>
 <main class="columns">
 <section><h2>Lokalt</h2><p class="status" id="local-status">Henter …</p><div class="list" id="local"></div></section>

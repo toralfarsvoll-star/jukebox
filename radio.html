@@ -16,10 +16,15 @@ if(top===self)location.replace('./?side=radio#radio');
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;padding:20px 20px 120px;color:#e2d4d0;font-family:system-ui,sans-serif}
-main,header{max-width:1000px;margin:0 auto}
+main,header{max-width:1240px;margin:0 auto}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:24px}
 svg{display:block;width:24px;height:24px;fill:#e2d4d0}
-h1{margin-right:auto;font-size:28px}
+/* Radio og musikk deler én knapp på linjen nederst. Valget er likt på begge sidene, så det står stille når man bytter. */
+.choice{flex:none;display:flex;gap:4px;padding:4px;border-radius:28px;background:#26202b}
+header .choice a{display:flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 12px;border-radius:24px;background:none;color:#ae9ca7;font-size:18px;font-weight:600;line-height:1.45;text-decoration:none}
+header .choice a[aria-current]{background:#65516c;color:#e2d4d0}
+.choice img{width:32px;height:32px}
+@media (max-width:599px){header .choice a{padding:0 14px 0 8px}}
 h2{margin:32px 0 12px;font-size:18px;color:#ae9ca7}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .channel{display:flex;border:2px solid transparent;border-radius:14px;background:#26202bd9}
@@ -46,7 +51,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
-<h1>Radio</h1>
+<div class="choice" role="navigation" aria-label="Velg side">
+<a href="./#radio" target="_top" aria-current="page"><img src="hjem-radio.svg" alt="">Radio</a>
+<a href="./#musikk" target="_top"><img src="hjem-musikk.svg" alt="">Musikk</a>
+</div>
 </header>
 <main>
 <section id="favorites" hidden><h2>Favoritter</h2><div class="list" id="favorite"></div></section>
