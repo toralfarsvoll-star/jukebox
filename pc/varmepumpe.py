@@ -10,14 +10,14 @@
 
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
-Den begynner to grader over ønsket ved varme, og flytter seg én grad om gangen når rommet er 0,3 unna.
+Den begynner to og en halv grad over ønsket ved varme, og flytter seg én grad om gangen når rommet er 0,3 unna.
 Med vifte 1 og 2 går den høyst tre grader over. Holder ikke det, går viften opp ett trinn, høyst til 3.
 Mangler det en grad eller mer, går den rett på 3 til det mangler en halv.
 Er det under 10 grader ute når pumpen varmer, går viften bare ned til 1 når rommet har vært 0,3 for varmt en time.
 «Raskere varme» setter viften på 4 til ønsket temperatur nesten er nådd, og så ned igjen.
 Er det langt igjen, begynner den på 5, til det mangler en grad.
 Kjøling virker på samme måte, bare motsatt vei.
-Er rommet minst en halv grad forbi ønsket temperatur når den velges, hviler pumpen til det nærmer seg.
+Er rommet minst en halv grad forbi ønsket temperatur når den velges, hviler pumpen til temperaturen er nådd.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
 Temperaturer og endringer de siste ukene ligger i logg.csv i samme mappe som programmet.
 Innloggingen ligger kun på denne PC-en, i ~/.config/varmepumpe/config.json.
@@ -30,6 +30,7 @@ import getpass
 import ipaddress
 import json
 import logging
+import math
 import os
 import secrets
 import shutil
@@ -89,8 +90,7 @@ CLOSE_ENOUGH = 0.5
 # Så mange grader feil gir en liten justering. Den får virke i STEP_EVERY, eller i CALM når det mangler mindre enn CLOSE_ENOUGH.
 REACT = 0.3
 CALM = 3600
-# Er rommet alt CLOSE_ENOUGH forbi ønsket temperatur, hviler pumpen til det bare er så mye igjen.
-REST_UNTIL = 0.2
+# Er rommet alt CLOSE_ENOUGH forbi ønsket temperatur, hviler pumpen til temperaturen er nådd.
 # Viften går ett trinn om gangen: opp tidligst etter en halvtime, ned først etter to timer.
 # En styrke som ble for svak, prøves ikke igjen på et halvt døgn, så viften ikke går opp og ned.
 ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
@@ -111,8 +111,8 @@ STRONG_FROM, STRONG_UNTIL = 2.5, 1
 MORE, LESS = 6, {"HEAT": 0, "COOL": 2}
 # Med vifte 1 eller 2 holder det med så mange. Trengs det mer, skal viften opp først.
 USUAL_MORE = 3
-# Så mye over ønsket romtemperatur begynner pumpen, til tjenesten har erfart noe annet. Med vifte 2 holder 25 rundt 22,5.
-HEAT_LEAD = 2
+# Så mye over ønsket romtemperatur begynner pumpen, til tjenesten har erfart noe annet. Med vifte 2 holder 25 rundt 22,5, og 26 rundt 23.
+HEAT_LEAD = 2.5
 # Har rommet holdt seg så lenge med samme innstilling, huskes forskjellen til neste gang.
 HELD_FOR = 3 * 3600
 AUTO_MAX = {"HEAT": 28, "COOL": 30}
@@ -312,7 +312,10 @@ def first_setpoint(mode, target, room, pump_reads, held=None):
         else:
             lead = 0 if pump_reads is None else pump_reads - room
     low, high = limits(mode, target)
-    lead = min(lead, USUAL_MORE) if mode == "HEAT" else max(lead, -USUAL_MORE)
+    if mode == "HEAT":
+        high = min(high, int(target + USUAL_MORE))
+    else:
+        low = max(low, math.ceil(target - USUAL_MORE))
     return max(low, min(high, int(target + lead + 0.5)))
 
 
@@ -663,9 +666,10 @@ class Pump:
                 return
             if room.arriving and self.missing(now) <= 0:
                 return await self.settle(now)
-            if room.after_rest is not None and self.missing(now) >= -REST_UNTIL:
+            # Én under det som holder, for rommet har ofte litt ekstra varme fra før. Trengs mer, kommer det en time etter.
+            if room.after_rest is not None and self.missing(now) >= 0:
                 setpoint, room.after_rest = room.after_rest, None
-                await self.move("temperature", setpoint)
+                await self.move("temperature", setpoint - 1 if room.mode == "HEAT" else setpoint)
                 if room.fan_auto and not room.boost:
                     await self.move("fan", ROOM_FANS[max(self.lowest_fan(), ROOM_FANS.index(room.sent["fan"]["value"]))])
                 room.save()
@@ -673,8 +677,11 @@ class Pump:
             wait = STEP_EVERY if abs(self.missing(now)) >= CLOSE_ENOUGH else CALM
             if time.time() - max(room.changed_at("temperature"), room.changed_at("fan")) < wait:
                 return
+            if room.after_rest is None and await self.back_up(now):
+                return
             steady = abs(self.missing(now)) <= 0.3 and abs(now - room.half_hour_ago()) < 0.2
-            if room.after_rest is None and steady and time.time() - room.changed_at("temperature") > HELD_FOR:
+            usual_fan = room.sent.get("fan", {}).get("value", ROOM_FANS[1]) == ROOM_FANS[1]
+            if room.after_rest is None and steady and usual_fan and time.time() - room.changed_at("temperature") > HELD_FOR:
                 room.held[room.mode] = room.sent["temperature"]["value"] - room.target
                 room.save()
             # Er viften under det den vanligvis skal være, går den opp først. Ellers pumpen, og viften når den ikke får gå lenger.
@@ -756,6 +763,20 @@ class Pump:
             room.boost["fan"] = ROOM_FANS[1]
         room.warming, room.arriving = False, room.after_rest is None
         await self.end_boost()
+
+    async def back_up(self, now):
+        """Har pumpen vært trappet langt ned fordi det var for varmt, går den opp igjen før rommet faller langt forbi målet."""
+        room = self.room
+        if room.mode != "HEAT" or not 0.2 <= self.missing(now) < CLOSE_ENOUGH or now > room.half_hour_ago():
+            return False
+        holds = first_setpoint(room.mode, room.target, now, None, room.held.get(room.mode))
+        if holds - room.sent["temperature"]["value"] < 2:
+            return False
+        await self.move("temperature", holds - 1)
+        if room.fan_auto and not room.boost:
+            await self.move("fan", ROOM_FANS[max(self.lowest_fan(), ROOM_FANS.index(room.sent["fan"]["value"]))])
+        room.save()
+        return True
 
     async def settle(self, now):
         """Setter pumpen ned til det som holder temperaturen, så rommet ikke går forbi."""
