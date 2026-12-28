@@ -11,9 +11,10 @@
 Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Viften settes til den laveste styrken som holder varmen, fra 1 til 3, og endres sjelden.
+Mangler det en grad eller mer, går den rett på 3 til det mangler en halv.
 Er det under 10 grader ute når pumpen varmer, går den bare ned til 1 om natten,
 eller når rommet har vært over ønsket temperatur en time. Den blir der så lenge det holder.
-«Raskere varme» setter viften på 3 til 5 til ønsket temperatur nesten er nådd, og så ned igjen.
+«Raskere varme» setter viften på 4 til ønsket temperatur nesten er nådd, og så ned igjen.
 Er det langt igjen, begynner den på 5, i høyst en halvtime.
 Kjøling virker på samme måte, bare motsatt vei.
 Er rommet minst en halv grad forbi ønsket temperatur når den velges, hviler pumpen på vifte 1 til det nærmer seg.
@@ -95,10 +96,12 @@ ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
 COLD_OUTSIDE = 10
 NIGHT_FROM, NIGHT_TO = 23, 7
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
+# Mangler det FAR grader eller mer, går viften rett på 3 i stedet for å prøve seg fram, og ned til 2 når det mangler NEAR.
+FAR, NEAR = 1, 0.5
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
 BOOST_FOR = 4 * 3600
-# Styrkene den bruker: 3, 4 og 5. 4 er den vanlige, og 3 tar det siste stykket når det bare mangler BOOST_CALM.
-BOOST_FANS, BOOST_CALM = ("MEDIUM", "MEDIUM_HIGH", "HIGH"), 0.5
+# Styrkene den bruker: 4 er den vanlige, og 5 når det mangler mye.
+BOOST_FANS = ("MEDIUM_HIGH", "HIGH")
 # Den slutter når det bare mangler så mye, så viften alt er på 2 når temperaturen er nådd.
 BOOST_DONE = 0.2
 # Mangler det så mange grader, begynner den på 5 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
@@ -345,10 +348,10 @@ def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
 
 def boost_fan(missing, fan=None, running_for=0):
     """Viften under «Raskere varme». fan er styrken den har nå, None ved start. Den går bare nedover."""
-    calm, usual, strong = BOOST_FANS
+    usual, strong = BOOST_FANS
     if missing >= STRONG_FROM if fan is None else fan == strong and missing > STRONG_UNTIL and running_for <= STRONG_FOR:
         return strong
-    return usual if missing > BOOST_CALM and fan != calm else calm
+    return usual
 
 
 class Room:
@@ -371,7 +374,9 @@ class Room:
         self.fan_auto = saved.get("fan_auto", False)
         # Under «Raskere varme»: viften som gjaldt før, og når den begynte.
         self.boost = saved.get("boost")
-        # Etter «Raskere varme»: pumpen skal ned til det som holder, så snart ønsket temperatur er nådd.
+        # Viften står på 3 fordi det manglet FAR grader, og skal ned igjen ved NEAR.
+        self.warming = saved.get("warming", False)
+        # Etter en slik oppvarming, eller «Raskere varme»: pumpen skal ned til det som holder, så snart ønsket temperatur er nådd.
         self.arriving = saved.get("arriving", False)
         # Det tjenesten sist sendte: verdien, hva som gjaldt før (til pumpen har bekreftet), og når.
         self.sent = saved.get("sent", {})
@@ -379,7 +384,7 @@ class Room:
         self.note = saved.get("note", "")
 
     def save(self):
-        names = ("target", "mode", "last_target", "held", "after_rest", "fan_auto", "boost", "arriving", "sent", "too_weak", "note")
+        names = ("target", "mode", "last_target", "held", "after_rest", "fan_auto", "boost", "warming", "arriving", "sent", "too_weak", "note")
         ROOM_STATE.write_text(json.dumps({name: getattr(self, name) for name in names}))
 
     async def read(self, session):
@@ -437,14 +442,14 @@ class Room:
     def stop(self, note=""):
         """Slutter å justere. Er «Raskere varme» på, setter adjust() viften tilbake etterpå."""
         self.target, self.after_rest, self.fan_auto, self.note = None, None, False, note
-        self.arriving = False
+        self.warming = self.arriving = False
         self.sent.pop("temperature", None)
         if not self.boost:
             self.sent.pop("fan", None)
         self.save()
 
     def stop_fan(self, note=""):
-        self.fan_auto, self.boost, self.note = False, None, note
+        self.fan_auto, self.boost, self.warming, self.note = False, None, False, note
         self.sent.pop("fan", None)
         self.save()
 
@@ -643,6 +648,8 @@ class Pump:
                     await self.move("fan", wanted)
                     room.save()
                     return
+            if room.fan_auto and not room.boost and await self.warm_up(now):
+                return
             if room.arriving and self.missing(now) <= 0:
                 return await self.settle(now)
             if room.after_rest is not None and self.missing(now) >= -REST_UNTIL:
@@ -683,6 +690,20 @@ class Pump:
             room.too_weak[fan] = time.time()
         return await self.move("fan", wanted)
 
+    async def warm_up(self, now):
+        """Rett på vifte 3 når det er langt igjen, og ned til 2 når det nærmer seg."""
+        room, fan = self.room, self.room.sent["fan"]["value"]
+        if self.missing(now) >= FAR and fan != ROOM_FANS[2]:
+            # Holdt ikke 2 sist, blir viften stående på 3 etterpå.
+            room.warming, wanted = ROOM_FANS[1] not in room.weak(), ROOM_FANS[2]
+        elif room.warming and self.missing(now) <= NEAR:
+            room.warming, room.arriving, wanted = False, True, ROOM_FANS[1]
+        else:
+            return False
+        await self.move("fan", wanted)
+        room.save()
+        return True
+
     async def start_fan(self):
         """Begynner på den styrken viften har. Står den på noe annet enn 1 til 3, får den stå."""
         boost, self.room.boost = self.room.boost, None
@@ -691,6 +712,9 @@ class Pump:
         self.room.too_weak = {}
         if self.room.fan_auto:
             fan = ROOM_FANS[max(ROOM_FANS.index(fan), self.lowest_fan())]
+            now = self.room.temperature()
+            if now is not None and self.missing(now) >= FAR:
+                fan, self.room.warming = ROOM_FANS[2], True
         if self.room.fan_auto or boost:
             await self.move("fan", fan)
 
@@ -713,7 +737,7 @@ class Pump:
         room = self.room
         if room.fan_auto:
             room.boost["fan"] = ROOM_FANS[1]
-        room.arriving = room.after_rest is None
+        room.warming, room.arriving = False, room.after_rest is None
         await self.end_boost()
 
     async def settle(self, now):
