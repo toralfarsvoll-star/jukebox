@@ -30,6 +30,13 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0}
 header a{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-width:48px;height:48px;border-radius:24px;background:#352b3a;color:#e2d4d0;font-weight:600;font-size:16px;text-decoration:none}
 header a.to{padding:0 18px 0 7px}
 header a.to svg{margin-left:6px}
+/* Radio og musikk deler én knapp på linjen nederst. Valget er likt på begge sidene, så det står stille når man bytter. */
+.choice{flex:none;display:flex;gap:4px;padding:4px;border-radius:28px;background:#26202b}
+header .choice a{display:flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 12px;border-radius:24px;background:none;color:#ae9ca7;font-size:18px;font-weight:600;line-height:1.45;text-decoration:none}
+header .choice a[aria-current]{background:#65516c;color:#e2d4d0}
+.choice img{width:32px;height:32px}
+@media (max-width:599px){header .choice a{padding:0 14px 0 8px}}
+.choice{margin:12px 0 4px 12px}
 #search{flex:1;display:flex;justify-content:center;min-width:0}
 #q{width:100%;max-width:520px;height:48px;padding:0 20px;border:2px solid transparent;border-radius:24px;background:#352b3a;font-size:17px;outline:none}
 #q:focus{border-color:#e2d4d0}
@@ -122,7 +129,7 @@ main section h2{display:flex;align-items:baseline;gap:16px}
 @media (max-width:1100px){header .to span{display:none}header a.to{padding:0 7px}header a.to svg{margin:0 5px}.album{display:none}body{grid-template-columns:250px minmax(0,1fr)}}
 @media (max-width:760px){
   body{grid-template-columns:minmax(0,1fr)}nav{display:none}main{padding:16px}.shelf .card{flex-basis:140px}
-  header{flex-wrap:wrap}#search{order:1;flex:1 0 100%}header{justify-content:flex-end}
+  header{flex-wrap:wrap}#search{order:1;flex:1 0 100%}header{justify-content:space-between}
   .no{display:none}.top{margin:-16px -16px 0;padding:20px 16px;gap:16px;align-items:center}.top .art{width:110px;height:110px}.actions{margin:12px 0 8px}
   #bar{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}#middle{display:contents}#line{grid-column:1/-1;order:3}#buttons{gap:2px}#now .art{width:48px;height:48px}#buttons button{width:42px;height:42px;padding:10px}
 }
@@ -133,6 +140,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 </head>
 <body>
 <header>
+<div class="choice" role="navigation" aria-label="Velg side">
+<a href="./#radio" target="_top"><img src="hjem-radio.svg" alt="">Radio</a>
+<a href="./#musikk" target="_top" aria-current="page"><img src="hjem-musikk.svg" alt="">Musikk</a>
+</div>
 <form id="search" role="search"><input id="q" type="search" placeholder="Hva vil du høre på?" aria-label="Søk" autocomplete="off" enterkeyhint="search"></form>
 <a class="to" href="https://open.spotify.com/" target="_blank" rel="noopener" aria-label="Åpne Spotify"><svg viewBox="0 0 24 24"><path d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zM5 5h6V3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-6h-2v6H5z"/></svg><span>Åpne Spotify</span></a>
 </header>
