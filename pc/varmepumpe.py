@@ -14,6 +14,7 @@ Den begynner to og en halv grad over ønsket ved varme, og flytter seg én grad 
 Med vifte 1 og 2 går den høyst tre grader over. Holder ikke det, går viften opp ett trinn, høyst til 3.
 Mangler det en grad eller mer, går den rett på 3 til det mangler en halv.
 Er det under 10 grader ute når pumpen varmer, går viften bare ned til 1 når rommet har vært 0,3 for varmt en time.
+Den går opp til 2 igjen så snart rommet er nede på ønsket temperatur.
 «Raskere varme» setter viften på 4 til ønsket temperatur nesten er nådd, og så ned igjen.
 Er det langt igjen, begynner den på 5, til det mangler en grad.
 Kjøling virker på samme måte, bare motsatt vei.
@@ -673,8 +674,8 @@ class Pump:
                 await self.usual_fan()
                 room.save()
                 return
-            # Skal det varmes, venter ikke viften på tur. Vifte 1 med høy temperatur på pumpen varmer dårlig.
-            if room.after_rest is None and self.missing(now) >= REACT and await self.usual_fan():
+            # Vifte 1 er bare for når rommet er for varmt. Er temperaturen nådd, går viften opp uten å vente på tur.
+            if room.after_rest is None and self.missing(now) >= 0 and await self.usual_fan():
                 room.save()
                 return
             wait = STEP_EVERY if abs(self.missing(now)) >= CLOSE_ENOUGH else CALM
@@ -833,7 +834,7 @@ class Pump:
         await self.move("temperature", wanted)
         if started:
             await self.start_fan()
-        elif self.missing(now) > 0:
+        elif room.after_rest is None:
             await self.usual_fan()
         room.save()
 
