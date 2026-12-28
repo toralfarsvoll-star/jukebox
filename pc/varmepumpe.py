@@ -15,7 +15,7 @@ Mangler det en grad eller mer, går den rett på 3 til det mangler en halv.
 Er det under 10 grader ute når pumpen varmer, går den bare ned til 1 om natten,
 eller når rommet har vært over ønsket temperatur en time. Den blir der så lenge det holder.
 «Raskere varme» setter viften på 4 til ønsket temperatur nesten er nådd, og så ned igjen.
-Er det langt igjen, begynner den på 5, i høyst en halvtime.
+Er det langt igjen, begynner den på 5, til det mangler en grad.
 Kjøling virker på samme måte, bare motsatt vei.
 Er rommet minst en halv grad forbi ønsket temperatur når den velges, hviler pumpen på vifte 1 til det nærmer seg.
 Endres temperaturen eller viften i appen eller med fjernkontrollen, slutter tjenesten å justere den.
@@ -104,8 +104,8 @@ BOOST_FOR = 4 * 3600
 BOOST_FANS = ("MEDIUM_HIGH", "HIGH")
 # Den slutter når det bare mangler så mye, så viften alt er på 2 når temperaturen er nådd.
 BOOST_DONE = 0.2
-# Mangler det så mange grader, begynner den på 5 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
-STRONG_FROM, STRONG_UNTIL, STRONG_FOR = 2.5, 1.5, 1800
+# Mangler det så mange grader, begynner den på 5 til det bare mangler STRONG_UNTIL.
+STRONG_FROM, STRONG_UNTIL = 2.5, 1
 # Så mange grader kan pumpen settes forbi ønsket romtemperatur for å varme eller kjøle mer, og så mange andre veien.
 MORE, LESS = 6, 2
 # Så mye over ønsket romtemperatur må pumpen minst stå for å holde varmen, til tjenesten har erfart noe annet.
@@ -346,10 +346,10 @@ def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
     return fan
 
 
-def boost_fan(missing, fan=None, running_for=0):
+def boost_fan(missing, fan=None):
     """Viften under «Raskere varme». fan er styrken den har nå, None ved start. Den går bare nedover."""
     usual, strong = BOOST_FANS
-    if missing >= STRONG_FROM if fan is None else fan == strong and missing > STRONG_UNTIL and running_for <= STRONG_FOR:
+    if missing >= STRONG_FROM if fan is None else fan == strong and missing > STRONG_UNTIL:
         return strong
     return usual
 
@@ -643,7 +643,7 @@ class Pump:
                 return
             if room.boost:
                 fan = room.sent["fan"]["value"]
-                wanted = boost_fan(self.missing(now), fan, time.time() - room.boost["at"])
+                wanted = boost_fan(self.missing(now), fan)
                 if wanted != fan:
                     await self.move("fan", wanted)
                     room.save()
