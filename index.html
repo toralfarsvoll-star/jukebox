@@ -41,8 +41,19 @@ body{min-height:100%;display:flex;padding-top:var(--top);padding-bottom:calc(var
 #temps span,#temps small{display:block;font-size:clamp(14px,2.1vmin,18px);font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #temps b{order:2;width:100%;font-weight:600;font-size:clamp(28px,min(6.2vh,4.3vw),62px);line-height:1.1}
 #temps small{order:1;font-size:13px;font-weight:400;color:#ae9ca7}
+/* Ruten til rommet varmepumpen styres etter: ønsket temperatur, med ned og opp på hver side av den målte. */
+#temps p.adjust{flex-grow:1.4}
+#temps i{order:2;width:100%;display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.2vw,18px);font-style:normal}
+#temps i b{order:0;width:auto}
+#temps button{flex:none;width:clamp(38px,6.2vh,48px);height:clamp(38px,6.2vh,48px);padding:0;border:0;border-radius:50%;background:#4a3c50;color:#e2d4d0;pointer-events:auto;cursor:pointer}
+#temps button:active{background:#65516c}
+#temps button:disabled{opacity:.4}
+#temps button:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
+#temps button svg{display:block;width:50%;height:50%;margin:auto;fill:currentColor}
+#temps .wanted{font-size:16px;font-weight:600;color:#e2d4d0}
+#temps .waiting{opacity:.6}
 /* Neste tømming: én dempet linje, tydeligere fra ettermiddagen før til tømmedagen er over. */
-@media (max-width:999px){#temps p{display:block}}
+@media (max-width:999px){#temps p{display:block}#temps p.adjust{flex-grow:2}#temps p small{display:inline-block;margin:0 4px}}
 #lines{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 12px;margin:8px 16px 0;pointer-events:none}
 #lines:not(:has(>:not(:empty))){display:none}
 #waste,#usage,#power{padding:8px 18px;border-radius:16px;font-size:20px;line-height:1.35;text-align:center;color:#ae9ca7}
@@ -250,8 +261,8 @@ function showFrame(){
   }
   showSound();
   /* Oppsettet kan være endret på siden vi kommer fra. Målingen av strøm er bare i gang når den vises. */
-  if(away&&!was){usage.stop();watchPeak(null);$('usage').replaceChildren();$('peak').replaceChildren()}
-  if(was&&!away){loadAll();usage.start()}
+  if(away&&!was){usage.stop();pump.stop();watchPeak(null);$('usage').replaceChildren();$('peak').replaceChildren()}
+  if(was&&!away){loadAll();usage.start();pump.start()}
 }
 /* Kalles av siden i rammen: hva som høres nå, hvordan det stoppes, og det siden trenger for å starte det igjen. Uten navn er det stille. */
 window.nowPlaying=(name,stop,again)=>{
@@ -352,8 +363,90 @@ function showInside(){
   const age=inside?Date.now()-new Date(inside.updated):Infinity;
   if(age>GONE)return $('temps').replaceChildren();
   const cards=inside.sensors.map(s=>el('p','',el('span',s.name),el('b',degrees(s.temperature,1)),el('small',s.humidity+(small.matches?' %':' % fukt'))));
+  pump.place(cards,inside.sensors);
   $('temps').replaceChildren(el('h2','Målt hjemme, sist oppdatert kl. '+clock(inside.updated)),el('div','',...cards));
 }
+/* Ønsket temperatur i stua, den samme som på varmepumpesiden. PC-en hjemme (pc/varmepumpe.py) styrer pumpen etter den.
+   Siden kobler seg bare til når nettleseren alt har lov til det (Tillat på varmepumpesiden), så startsiden aldri spør. Firefox lar oss ikke,
+   og på mobil er det ikke plass. Uten kontakt ser ruten ut som de andre. */
+const pump=(()=>{
+  const PC='http://192.168.50.146:8767/',STEP=.5;
+  const wanted=el('small',''),down=button('Kaldere i stua','M4 10.500h16v3H4z',-1),up=button('Varmere i stua','M10.500 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z',1);
+  /* picked er det som er trykket fram og ikke bekreftet ennå. */
+  let state=null,picked=null,sending=false,failed='',on=false,timer,sendTimer,failTimer;
+  wanted.className='wanted';
+  function button(label,path,way){
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';b.onclick=()=>step(way);return b;
+  }
+  async function allowed(){
+    for(const name of ['local-network','local-network-access'])
+      try{if((await navigator.permissions.query({name})).state==='granted')return true}catch(e){}
+    return false;
+  }
+  async function ask(path,body){
+    const options={cache:'no-store',targetAddressSpace:'local',signal:AbortSignal.timeout(body?15e3:6e3)};
+    if(body)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch(PC+path,options),answer=await r.json();
+    if(!r.ok)throw Object.assign(new Error(answer.error),{told:true});
+    return answer;
+  }
+  async function load(){
+    clearTimeout(timer);
+    if(!on||small.matches)return;
+    const had=!!state;
+    try{const s=await allowed()?await ask('status'):null;state=s&&s.connected&&s.canFollow?s:null}catch(e){state=null}
+    if(!on)return;
+    /* Ruten bygges om bare når knappene skal komme eller gå, så et trykk ikke går tapt. */
+    if(had!==!!state)showInside();
+    show();
+    timer=setTimeout(load,state?15e3:MINUTE);
+  }
+  function show(){
+    if(!state)return;
+    const now=picked??state.room;
+    wanted.textContent=failed||(now===null?'styres ikke':'ønsket '+degrees(now,1));
+    wanted.classList.toggle('waiting',picked!==null&&!failed);
+    down.disabled=now!==null&&now<=state.roomMin;up.disabled=now!==null&&now>=state.roomMax;
+  }
+  function step(way){
+    if(!state)return;
+    const now=picked??state.room;
+    /* Styres ikke pumpen etter stua, begynner første trykk med temperaturen som gjaldt sist. */
+    picked=now===null?state.suggested:Math.max(state.roomMin,Math.min(state.roomMax,now+way*STEP));
+    failed='';show();
+    /* Flere raske trykk blir til én endring. */
+    clearTimeout(sendTimer);sendTimer=setTimeout(send,900);
+  }
+  async function send(){
+    clearTimeout(sendTimer);
+    if(sending||picked===null)return;
+    const room=picked;
+    if(room===state?.room){picked=null;return show()}
+    sending=true;
+    try{await ask('endre',{room});if(state)state.room=room}
+    catch(e){
+      picked=null;failed='ble ikke endret';
+      hint(e.told?e.message:'Fikk ikke svar fra PC-en. Se varmepumpesiden.');
+      clearTimeout(failTimer);failTimer=setTimeout(()=>{failed='';show()},5e3);
+    }
+    sending=false;
+    /* Ble det trykket mens vi sendte, sendes det siste også. */
+    if(picked!==null&&picked!==room)return send();
+    picked=null;show();load();
+  }
+  return {
+    start(){on=true;load()},
+    stop(){on=false;clearTimeout(timer)},
+    place(cards,sensors){
+      const i=state&&!small.matches?sensors.findIndex(s=>s.name===state.sensor):-1;
+      if(i<0)return;
+      const card=cards[i],middle=el('i','');
+      card.className='adjust';card.children[1].replaceWith(middle);middle.append(down,el('b',degrees(sensors[i].temperature,1)),up);card.append(wanted);
+      show();
+    },
+  };
+})();
 /* Sammenhengende timer med nedbør som merkes. 0,1 mm i timen er bare noen dråper, og regnes ikke med. Ett opphold på en time deler ikke opp regnet. */
 function wetPeriods(hours){
   const found=[];
@@ -528,10 +621,10 @@ const loadTemps=()=>{for(const load of [loadOutside,tibber.loadPrices,tibber.loa
 const loadMeasured=()=>loadInside().catch(()=>{}).then(showTemps),loadAll=()=>{loadMeasured();loadTemps()};
 /* Siste kjente tall tegnes med en gang, så knappene ikke flytter seg mens noen trykker. */
 takeLink();showTemps();loadAll();showFrame();
-if(!document.hidden&&!away)usage.start();
+if(!document.hidden&&!away){usage.start();pump.start()}
 addEventListener('resize',showTemps);
 addEventListener('hashchange',()=>{if(takeLink())loadAll();showFrame()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return usage.stop();loadAll();if(!away)usage.start()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){usage.stop();pump.stop();return}loadAll();if(!away){usage.start();pump.start()}});
 setInterval(()=>{if(!document.hidden)loadTemps()},5*MINUTE);
 /* PC-en sender nye målinger hvert femte minutt. Vi spør litt oftere, så de vises raskt. */
 setInterval(()=>{if(!document.hidden)loadMeasured()},3*MINUTE);
