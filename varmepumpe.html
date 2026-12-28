@@ -380,7 +380,7 @@ function render(){
   $('boost').hidden=!follow||state.room===null;$('boost').disabled=!state.canFollow;
   const cooling=state.mode==='COOL';
   $('boost').firstElementChild.textContent=cooling?'Raskere kjøling':'Raskere varme';
-  $('boost').lastElementChild.textContent='Vifte 4, og 5 den første halvtimen når det mangler mye. Går ned igjen på slutten';
+  $('boost').lastElementChild.textContent='Vifte 4, og 5 så lenge det mangler mye. Går ned igjen på slutten';
   $('boost').setAttribute('aria-pressed',boost);$('boost').classList.toggle('waiting',!!waiting.boost);
   choices('mode',[['HEAT','Varme'],['COOL','Kjøling']]);
   choices('fan',state.room===null?FANS:[['PC','PC-en velger (1–3)'],...FANS]);choices('swing',state.swings.map(s=>[s,SWINGS[s]||s]));
