@@ -670,8 +670,11 @@ class Pump:
             if room.after_rest is not None and self.missing(now) >= 0:
                 setpoint, room.after_rest = room.after_rest, None
                 await self.move("temperature", setpoint - 1 if room.mode == "HEAT" else setpoint)
-                if room.fan_auto and not room.boost:
-                    await self.move("fan", ROOM_FANS[max(self.lowest_fan(), ROOM_FANS.index(room.sent["fan"]["value"]))])
+                await self.usual_fan()
+                room.save()
+                return
+            # Skal det varmes, venter ikke viften på tur. Vifte 1 med høy temperatur på pumpen varmer dårlig.
+            if room.after_rest is None and self.missing(now) >= REACT and await self.usual_fan():
                 room.save()
                 return
             wait = STEP_EVERY if abs(self.missing(now)) >= CLOSE_ENOUGH else CALM
@@ -751,6 +754,13 @@ class Pump:
         outside = self.device.ac_outdoor_temperature
         return 1 if outside is None or outside < COLD_OUTSIDE else 0
 
+    async def usual_fan(self):
+        """Setter viften opp til den laveste som brukes nå, hvis den står lavere."""
+        room = self.room
+        if not room.fan_auto or room.boost or ROOM_FANS.index(room.sent["fan"]["value"]) >= self.lowest_fan():
+            return False
+        return await self.move("fan", ROOM_FANS[self.lowest_fan()])
+
     async def end_boost(self):
         fan, self.room.boost = self.room.boost["fan"], None
         await self.move("fan", fan)
@@ -773,8 +783,7 @@ class Pump:
         if holds - room.sent["temperature"]["value"] < 2:
             return False
         await self.move("temperature", holds - 1)
-        if room.fan_auto and not room.boost:
-            await self.move("fan", ROOM_FANS[max(self.lowest_fan(), ROOM_FANS.index(room.sent["fan"]["value"]))])
+        await self.usual_fan()
         room.save()
         return True
 
@@ -824,6 +833,8 @@ class Pump:
         await self.move("temperature", wanted)
         if started:
             await self.start_fan()
+        elif self.missing(now) > 0:
+            await self.usual_fan()
         room.save()
 
     async def set_fan_auto(self):
