@@ -23,8 +23,9 @@ h2{font-size:18px;font-weight:600}
 [hidden]{display:none!important}
 section,.card{border-radius:16px;background:#26202bd9;padding:14px 20px}
 section{margin-top:16px}
-#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-@media(min-width:1000px){#cards{grid-template-columns:repeat(6,1fr)}}
+#cards{display:flex;flex-wrap:wrap;gap:16px}
+.card{flex:1 1 30%}
+@media(min-width:1000px){.card{flex-basis:0}}
 .card span,.card small{display:block}
 .card span,.soft{color:#ae9ca7}
 .card b{display:block;font-size:40px;font-weight:600;line-height:1.2}
@@ -56,7 +57,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 footer p{flex:1 1 300px}
 footer button{background:#352b3a;font-size:15px}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
-@media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px 14px}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
+@media(max-width:600px){#cards{gap:10px}.card{flex-basis:40%;padding:12px 14px}.card b{font-size:28px;white-space:nowrap}section{padding:14px}}
 /* Nettbrett og PC: alt på én skjerm. Grafen tar det som er igjen i høyden. */
 @media(min-width:700px){
   body.on{display:flex;flex-direction:column;height:100vh;min-height:560px;padding:10px 20px 8px;font-size:15px;line-height:1.35}
@@ -70,22 +71,25 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e2d4
   .on section,.on .card{padding:8px 16px}
   .on .card{padding:8px 12px}
   .on #cards{gap:10px}
-  .on .card b{font-size:28px;line-height:1.15}
+  .on .card b{font-size:24px;line-height:1.15}
   .on .card small{font-size:13px}
-  .on #price-section{flex:1;min-height:110px;max-height:200px;margin-top:10px;display:flex;flex-direction:column}
-  .on #price-section h2{display:inline;margin-right:10px}
-  .on #price-section p{display:inline}
-  .on #chart{flex:1;min-height:0;height:0;margin-top:4px}
+  .on #use-section{flex:1;min-height:110px;max-height:300px;margin-top:10px}
+  .on #use-section,.on #price-section{display:flex;flex-direction:column}
+  .on #use-section h2{display:inline;margin-right:10px}
+  .on #use-section p{display:inline}
+  .on #use,.on #chart{flex:1;min-height:0;height:0;margin-top:4px}
   .on .columns{flex:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:stretch}
-  .on .columns p{font-size:13px}
+  .on .columns p,.on .columns td{font-size:13px}
+  .on #price-section{grid-column:1/-1;height:170px}
   .on table{margin-top:2px}
   .on td,.on th{padding:clamp(3px,(100vh - 600px)/25,9px) 0}
   .on thead th{font-size:13px}
-  .on .sum td{font-size:16px}
+  .on .columns .sum td{font-size:15px}
   .on footer{flex-wrap:nowrap;margin-top:8px;font-size:12px}
   .on footer button{flex:none;min-height:36px;padding:0 16px;font-size:13px}
 }
-@media(min-width:700px) and (min-height:900px){.on main,.on #content{flex:none}.on #price-section{flex:none;height:220px;max-height:none}}
+@media(min-width:700px) and (min-height:900px){.on main,.on #content{flex:none}.on #use-section{flex:none;height:250px;max-height:none}}
+@media(min-width:1000px){.on .columns{grid-template-columns:1fr 1fr 1fr}.on #price-section{grid-column:auto;height:auto}}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
@@ -111,21 +115,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
 <div id="content" hidden>
 <div id="cards">
 <div class="card"><span>Bruker nå</span><b id="power">–</b><small id="power-note">Kobler til …</small></div>
-<div class="card"><span>Brukt i dag</span><b id="today">–</b><small id="today-cost"></small></div>
 <div class="card"><span>Topptime i dag</span><b id="peak-day">–</b><small id="peak-day-note"></small></div>
 <div class="card"><span>Kapasitetsledd</span><b id="step">–</b><small id="step-note"></small></div>
 <div class="card"><span>Tibber viser</span><b id="price">–</b><small id="price-note"></small></div>
 <div class="card"><span>Du betaler totalt</span><b id="total">–</b><small id="total-note"></small></div>
 </div>
-<section id="price-section"><div><h2>Pris per time</h2><p class="soft" id="chart-note">Søyler: det Tibber viser. <span id="key-total">Linje: totalt, med nettleie.</span></p></div><svg id="chart" role="img"></svg></section>
+<section id="use-section"><div><h2>Forbruk siste døgn</h2><p class="soft"><span id="today">Time for time.</span><span id="today-cost"></span> <span id="guess"></span></p></div><svg id="use" role="img"></svg></section>
 <div class="columns">
+<section id="price-section"><div><h2>Pris per time</h2><p class="soft" id="chart-note">Søyler: det Tibber viser. <span id="key-total">Linje: totalt, med nettleie.</span></p></div><svg id="chart" role="img"></svg></section>
 <section><h2 id="month-title">Denne måneden</h2><p class="soft" id="month-note">Henter …</p><table id="month"></table></section>
 <section><h2>Siste sju dager</h2><p class="soft" id="days-note">Henter …</p><table id="days"></table></section>
 </div>
 </div>
 </main>
 <footer id="footer" hidden><p>«Tibber» er spotpris fra Tibber, uten nettleie og Norgespris. «Totalt» er Norgespris, påslag til Tibber, nettleie fra Lnett og avgifter. De faste beløpene per måned er bare med under måneden.</p><button type="button" id="leave">Koble fra Tibber</button></footer>
-<script src="tibber.js?v=4"></script>
+<script src="tibber.js?v=5"></script>
 <script>
 const $=id=>document.getElementById(id);
 const number=(n,d=0)=>n.toLocaleString('nb-NO',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -172,7 +176,37 @@ function showStep(){
   $('peak-day').textContent=day==null?'–':kw(day);
   $('peak-day-note').textContent=day==null?'Ingen timer målt ennå i dag':own?'Tilsvarer '+steps(own).replace(' ','\u00a0'):'';
   $('step').textContent=step?steps(step):'–';
-  $('step-note').textContent=step?'Snitt i '+new Date(now).toLocaleDateString('nb-NO',{month:'long'})+' '+kw(step.average)+', '+kr(step.price):month.length?'Satsene for i år mangler':'Ingen timer målt ennå i måneden';
+  $('step-note').textContent=step?'Snitt '+kw(step.average)+' i '+new Date(now).toLocaleDateString('nb-NO',{month:'short'})+', '+kr(step.price).replace(' ','\u00a0'):month.length?'Satsene for i år mangler':'Ingen timer målt ennå i måneden';
+}
+
+/* De siste 24 timene. Timen vi er i, vokser mens Pulse måler. */
+let measured=null;
+function showHours(){
+  const today=dayStart(Date.now()),before=new Date(today);before.setDate(before.getDate()-1);
+  const count=24,from=(Math.floor(Date.now()/tibber.HOUR)-count+1)*tibber.HOUR;
+  const list=[...tibber.dayHours(before.getTime(),hours||[]),...tibber.dayHours(today,hours||[],measured)].filter(h=>h.time>=from);
+  const [svg,width,height]=canvas('use'),floor=height-22;
+  const last=list.some(h=>h.time===from+(count-1)*tibber.HOUR);
+  $('guess').textContent=(list.some(h=>h.guess)?'Stiplet er anslag. ':'')+(hours&&list.length<count-(last?0:1)?'Noen timer mangler hos Tibber.':'');
+  if(!list.length)return svg.replaceChildren();
+  const slot=width/count,x=t=>(t-from)/tibber.HOUR*slot,step=slot<14?6:slot<30?3:2;
+  const high=Math.max(1,...list.map(h=>h.kwh)),y=v=>18+(1-v/high)*(floor-18);
+  let marks='';
+  for(const h of list){
+    const top=y(h.kwh);
+    marks+=h.guess?'<rect x="'+(x(h.time)+1.5).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+Math.max(1,slot-3).toFixed(1)+'" height="'+Math.max(2,floor-top).toFixed(1)+'" rx="3" fill="#6f667f" fill-opacity=".3" stroke="#ae9ca7" stroke-dasharray="3 3"/>':bar(x(h.time)+1,top,slot-2,floor-top,h.now?'#c99a80':'#6f667f');
+  }
+  for(let i=0;i<count;i++){const t=from+i*tibber.HOUR;if(new Date(t).getHours()%step===0&&count-1-i>=(slot<14?3:1.5))marks+=text((i+.5)*slot,height-5,tibber.hour(t))}
+  marks+=text(Math.min(width-12,(count-.5)*slot),height-5,'Nå','strong');
+  if(today>from)marks+='<path d="M'+x(today).toFixed(1)+' 2V'+(floor+4)+'" stroke="#e2d4d0" stroke-opacity=".3"/>';
+  /* Tall på høyeste time, så høyden kan leses. Et anslag er ikke en topp. */
+  const real=list.filter(h=>!h.guess&&!h.now);
+  if(real.length){
+    const top=real.reduce((a,h)=>h.kwh>a.kwh?h:a);
+    marks+=text(Math.min(width-28,Math.max(28,x(top.time)+slot/2)),y(top.kwh)-5,number(top.kwh,1)+' kWh','strong');
+  }
+  svg.innerHTML=marks;
+  svg.setAttribute('aria-label','Forbruk per time det siste døgnet, høyest '+number(high,1)+' kWh');
 }
 
 /* Forbruket time for time, siden nettleien er ulik dag og natt. Tibber gir høyst 744 timer, altså 31 døgn. */
@@ -218,9 +252,8 @@ function showUse(){
   if(!month.length){$('month-note').textContent=empty;return $('month').replaceChildren()}
   const s=sum(month),r=tibber.rates(today),days=tibber.dayPeaks();
   const step=tibber.capacity(Object.keys(days).filter(d=>d>=first.getTime()).map(d=>days[d]),today),end=month[month.length-1].time+tibber.HOUR;
-  $('month-note').textContent='Fram til '+new Date(end-1).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+(new Date(end).getHours()?tibber.hour(end):'24');
+  $('month-note').textContent=number(s.kwh)+' kWh fram til '+new Date(end-1).toLocaleDateString('nb-NO',{day:'numeric',month:'long'})+' kl. '+(new Date(end).getHours()?tibber.hour(end):'24');
   rows('month',null,[
-    [['Brukt',number(s.kwh)+' kWh']],
     [['Tibber viser',kr(s.tibber)],'sum'],
     ...(r&&step?[
       [['Strøm til Norgespris, med påslag',kr(s.power)]],
@@ -248,13 +281,13 @@ function costToday(kwh,time){
 /* Husker også hva timen er kommet til, siden Tibber er sen med timene i dag. */
 const watch=tibber.peakWatch();
 const live=tibber.live(d=>{
-  watch(d);showStep();
+  watch(d);measured=d||measured;showStep();showHours();
   if(!d){$('power').textContent='–';$('power-note').textContent='Ingen kontakt med Pulse nå, prøver igjen';return}
   $('power').textContent=tibber.power(d.power);
   $('power-note').textContent='Målt kl. '+new Date(d.timestamp).toLocaleTimeString('nb-NO');
-  $('today').textContent=number(d.accumulatedConsumption,1)+' kWh';
+  $('today').textContent='I dag '+number(d.accumulatedConsumption,1)+' kWh';
   const cost=costToday(d.accumulatedConsumption,Date.parse(d.timestamp));
-  $('today-cost').textContent=[d.accumulatedCost==null?'':'Tibber '+kr(d.accumulatedCost),cost==null?'':'totalt ca. '+kr(cost)].filter(Boolean).join(', ');
+  $('today-cost').textContent=['',d.accumulatedCost==null?'':'Tibber '+kr(d.accumulatedCost),cost==null?'':'totalt ca. '+kr(cost)].filter((t,i)=>t||!i).join(', ')+'.';
 },rejected);
 
 function rejected(){
@@ -264,14 +297,14 @@ function rejected(){
 function load(){
   if(!tibber.account())return;
   tibber.loadPrices().then(showPrices).catch(e=>e.badKey?rejected():showPrices());
-  loadUse().then(()=>{showUse();showStep();showPrices()}).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
+  loadUse().then(()=>{showUse();showStep();showHours();showPrices()}).catch(e=>{if(e.badKey)rejected();else if(!hours)$('days-note').textContent=$('month-note').textContent='Fikk ikke hentet forbruket. Prøver igjen om litt.'});
 }
 function show(){
   const on=!!tibber.account();
   document.body.classList.toggle('on',on);$('setup').hidden=on;$('content').hidden=$('footer').hidden=!on;
-  if(on){showStep();showPrices()}
+  if(on){showStep();showHours();showPrices()}
 }
-function start(){show();if(tibber.account()){load();live.start();if(!tibber.account().live){$('power-note').textContent='Tibber finner ingen Pulse på boligen';$('today-cost').textContent='Krever Pulse'}}}
+function start(){show();if(tibber.account()){load();live.start();if(!tibber.account().live){$('power-note').textContent='Tibber finner ingen Pulse på boligen'}}}
 $('form').onsubmit=async e=>{
   e.preventDefault();
   $('save').disabled=true;$('message').textContent='';
@@ -285,9 +318,9 @@ $('leave').onclick=()=>{
   live.stop();tibber.disconnect();location.reload();
 };
 start();
-addEventListener('resize',()=>{if(tibber.account())showPrices()});
+addEventListener('resize',()=>{if(tibber.account()){showHours();showPrices()}});
 document.addEventListener('visibilitychange',()=>{if(!tibber.account())return;if(document.hidden)live.stop();else{showPrices();load();live.start()}});
-setInterval(()=>{if(!document.hidden&&tibber.account()){showStep();showPrices();load()}},60e3);
+setInterval(()=>{if(!document.hidden&&tibber.account()){showStep();showHours();showPrices();load()}},60e3);
 </script>
 </body>
 </html>

@@ -22,7 +22,7 @@ const tibber=(()=>{
     disconnect();
     write('tibber_account',{token,home:home.id,live:live(home)});
   }
-  function disconnect(){try{for(const k of ['tibber_account','tibber_prices','tibber_tried','tibber_peaks','tibber_seen'])localStorage.removeItem(k)}catch(e){}}
+  function disconnect(){try{for(const k of ['tibber_account','tibber_prices','tibber_tried','tibber_peaks','tibber_seen','tibber_starts'])localStorage.removeItem(k)}catch(e){}}
 
   /* Én pris per time fra og med i dag: {time, price i øre}. */
   function prices(){
@@ -79,6 +79,11 @@ const tibber=(()=>{
   function dayPeaks(){
     const days={...(read('tibber_peaks')||{}).days};
     for(const [day,kwh] of Object.entries(read('tibber_seen')||{}))days[day]=Math.max(days[day]||0,kwh);
+    const starts=read('tibber_starts')||{};
+    for(const [start,used] of Object.entries(starts)){
+      const time=Number(start)-HOUR,day=dayStart(time),before=time===day?0:starts[time];
+      if(before!=null&&dayStart(Number(start))===day)days[day]=Math.max(days[day]||0,used-before);
+    }
     return days;
   }
   let peaksTried=0;
@@ -99,6 +104,32 @@ const tibber=(()=>{
     if(kwh<=(old[day]||0))return;
     write('tibber_seen',Object.fromEntries([...Object.entries(old).filter(([d])=>day-d<4*24*HOUR&&d!=day),[day,kwh]]));
   }
+  /* Hver måling fra Pulse sier hva døgnet er kommet til og hva som er brukt i timen, altså også hvor døgnet sto da timen begynte.
+     Det lagres én gang per time. Da kan timene i dag vises uten å vente på Tibber. */
+  function keepStart(d){
+    if(d.accumulatedConsumption==null||d.accumulatedConsumptionLastHour==null)return;
+    const time=Date.parse(d.timestamp),hour=Math.floor(time/HOUR)*HOUR,old=read('tibber_starts')||{};
+    if(old[hour]!=null)return;
+    const from=new Date(dayStart(time));from.setDate(from.getDate()-1);
+    write('tibber_starts',Object.fromEntries([...Object.entries(old).filter(([h])=>h>=from.getTime()&&h<=time),[hour,Math.max(0,d.accumulatedConsumption-d.accumulatedConsumptionLastHour)]]));
+  }
+  /* Timene i døgnet som begynner på day, som {time, kwh, guess}. known er timene fra Tibber, d siste måling fra Pulse.
+     guess: Pulse vet bare summen for flere timer, så den er fordelt likt på dem. Timer ingen kjenner, er ikke med. */
+  function dayHours(day,known,d){
+    const next=new Date(day);next.setDate(next.getDate()+1);
+    const out=new Map(known.filter(h=>h.time>=day&&h.time<next).map(h=>[h.time,{time:h.time,kwh:h.kwh}]));
+    const starts=new Map(Object.entries(read('tibber_starts')||{}).map(([h,k])=>[Number(h),k]).filter(([h])=>h>=day&&h<next));
+    starts.set(day,0);
+    const points=[...starts].sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<points.length;i++){
+      const [from,a]=points[i-1],[to,b]=points[i],missing=[];
+      let rest=b-a;
+      for(let t=from;t<to;t+=HOUR)if(out.has(t))rest-=out.get(t).kwh;else missing.push(t);
+      for(const t of missing)out.set(t,{time:t,kwh:Math.max(0,rest/missing.length),guess:missing.length>1});
+    }
+    if(d&&d.accumulatedConsumptionLastHour!=null){const t=Math.floor(Date.parse(d.timestamp)/HOUR)*HOUR;if(t>=day&&t<next)out.set(t,{time:t,kwh:d.accumulatedConsumptionLastHour,now:true})}
+    return [...out.values()].sort((a,b)=>a.time-b.time);
+  }
   /* Hva timen koster ekstra i kapasitetsledd hvis den ender på kwh, sammenlignet med om den stoppet på used. 0 når trinnet blir det samme.
      Tidlig i måneden er det færre enn tre døgn å regne snitt av. Da fylles det på med en vanlig dag, så varselet ikke kommer for trinnet dere uansett havner på. */
   function extraCost(days,time,used,kwh){
@@ -117,7 +148,7 @@ const tibber=(()=>{
     return d=>{
       if(!d||d.accumulatedConsumptionLastHour==null){recent=[];warned=null;return null}
       const time=Date.parse(d.timestamp),hour=Math.floor(time/HOUR)*HOUR,used=d.accumulatedConsumptionLastHour;
-      seen(time,used);
+      seen(time,used);keepStart(d);
       recent=[...recent.filter(r=>r.time>time-10*MINUTE&&r.time<=time),{time,power:d.power}];
       if(time-recent[0].time<3*MINUTE||time-hour<10*MINUTE){if(warned!==hour)warned=null;return null}
       const average=recent.reduce((a,r)=>a+r.power,0)/recent.length/1000,kwh=used+average*(hour+HOUR-time)/HOUR;
@@ -168,5 +199,5 @@ const tibber=(()=>{
   const power=w=>w<1000?Math.round(w)+' W':(w/1000).toLocaleString('nb-NO',{minimumFractionDigits:1,maximumFractionDigits:1})+' kW';
   const hour=t=>String(new Date(t).getHours()).padStart(2,'0');
   const ore=n=>Math.round(n)+' øre';
-  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,loadPeaks,keepPeaks,dayPeaks,extraCost,peakWatch,HOUR};
+  return {account,ask,connect,disconnect,prices,loadPrices,current,rates,grid,total,capacity,hour,ore,power,live,loadPeaks,keepPeaks,dayPeaks,dayHours,extraCost,peakWatch,HOUR};
 })();
