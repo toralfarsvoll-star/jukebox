@@ -96,9 +96,11 @@ COLD_OUTSIDE = 10
 NIGHT_FROM, NIGHT_TO = 23, 7
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
-BOOST_FAN, BOOST_FOR = "MEDIUM", 4 * 3600
-# Mangler det så mange grader, brukes styrke 4 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
-STRONG_FAN, STRONG_FROM, STRONG_UNTIL, STRONG_FOR = "MEDIUM_HIGH", 2.5, 1.5, 1800
+BOOST_FOR = 4 * 3600
+# Styrkene den bruker: 3, 4 og 5. 4 er den vanlige, og 3 tar det siste stykket når det bare mangler BOOST_CALM.
+BOOST_FANS, BOOST_CALM = ("MEDIUM", "MEDIUM_HIGH", "HIGH"), 0.5
+# Mangler det så mange grader, begynner den på 5 til det bare mangler STRONG_UNTIL, men ikke lenger enn STRONG_FOR.
+STRONG_FROM, STRONG_UNTIL, STRONG_FOR = 2.5, 1.5, 1800
 # Så mange grader kan pumpen settes forbi ønsket romtemperatur for å varme eller kjøle mer, og så mange andre veien.
 MORE, LESS = 6, 2
 # Så mye over ønsket romtemperatur må pumpen minst stå for å holde varmen, til tjenesten har erfart noe annet.
@@ -337,6 +339,14 @@ def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
     if missing <= 0.2 and level > lowest and unchanged_for >= FAN_DOWN_AFTER and ROOM_FANS[level - 1] not in weak:
         return ROOM_FANS[level - 1]
     return fan
+
+
+def boost_fan(missing, fan=None, running_for=0):
+    """Viften under «Raskere varme». fan er styrken den har nå, None ved start. Den går bare nedover."""
+    calm, usual, strong = BOOST_FANS
+    if missing >= STRONG_FROM if fan is None else fan == strong and missing > STRONG_UNTIL and running_for <= STRONG_FOR:
+        return strong
+    return usual if missing > BOOST_CALM and fan != calm else calm
 
 
 class Room:
@@ -623,12 +633,13 @@ class Pump:
                 return await self.end_boost()
             if room.target is None or now is None:
                 return
-            if room.boost and room.boost["strong"] and (
-                self.missing(now) <= STRONG_UNTIL or time.time() - room.boost["at"] > STRONG_FOR
-            ):
-                room.boost["strong"] = False
-                await self.move("fan", BOOST_FAN)
-                return
+            if room.boost:
+                fan = room.sent["fan"]["value"]
+                wanted = boost_fan(self.missing(now), fan, time.time() - room.boost["at"])
+                if wanted != fan:
+                    await self.move("fan", wanted)
+                    room.save()
+                    return
             if room.after_rest is not None and self.missing(now) >= -REST_UNTIL:
                 setpoint, room.after_rest = room.after_rest, None
                 await self.move("temperature", setpoint)
@@ -752,12 +763,11 @@ class Pump:
             raise Refused("Mangler en fersk måling fra Tapo-sensoren.")
         if self.missing(now) <= 0:
             raise Refused("Rommet har alt nådd ønsket temperatur.")
-        fan = self.device.ac_fan_mode.name
-        if fan in ("MEDIUM_HIGH", "HIGH"):
-            raise Refused("Viften står alt høyere enn 3.")
-        strong = self.missing(now) >= STRONG_FROM
-        room.boost, room.note = {"fan": fan, "at": time.time(), "strong": strong}, ""
-        await self.move("fan", STRONG_FAN if strong else BOOST_FAN)
+        fan, wanted = self.device.ac_fan_mode.name, boost_fan(self.missing(now))
+        if fan in BOOST_FANS[1:] and BOOST_FANS.index(fan) >= BOOST_FANS.index(wanted):
+            raise Refused("Viften står alt så høyt.")
+        room.boost, room.note = {"fan": fan, "at": time.time()}, ""
+        await self.move("fan", wanted)
 
     def swings(self):
         supported = self.device.supported.ac_swing_mode
