@@ -12,7 +12,9 @@ Pumpen er fasiten. Trykk på siden sendes én gang, og bare det som ble endret.
 Velger man ønsket romtemperatur på siden, justerer tjenesten pumpen sakte etter Tapo-sensoren.
 Den begynner to og en halv grad over ønsket ved varme, og flytter seg én grad om gangen når rommet er 0,3 unna.
 Med vifte 1 og 2 går den høyst tre grader over. Holder ikke det, går viften opp ett trinn, høyst til 3.
-Mangler det en grad eller mer, går den rett på 3 til det mangler en halv.
+Vifte 3 brukes bare fra midnatt til kl. 7, for den høres. Ellers er 2 høyest, og pumpen settes heller høyere.
+Fra kl. 19 til midnatt brukes vifte 1 så lenge den holder temperaturen, og 2 når den ikke gjør det.
+Mangler det en grad eller mer om natten, går den rett på 3 til det mangler en halv.
 Er det under 10 grader ute når pumpen varmer, går viften bare ned til 1 når rommet har vært 0,3 for varmt en time.
 Den går opp til 2 igjen så snart rommet er nede på ønsket temperatur.
 «Raskere varme» setter viften på 4 til ønsket temperatur nesten er nådd, og så ned igjen.
@@ -98,6 +100,9 @@ ROOM_FANS = ("LOW", "MEDIUM_LOW", "MEDIUM")
 # Så kaldt ute går viften bare ned til 1 når rommet har vært minst REACT for varmt hele den siste timen.
 COLD_OUTSIDE = 10
 FAN_DOWN_AFTER, TOO_WEAK_FOR = 2 * 3600, 12 * 3600
+# Vifte 3 høres godt, så PC-en velger den bare fra midnatt til NIGHT_TO. Ellers settes heller pumpen høyere.
+# Fra EVENING_FROM til midnatt sitter folk i stua. Da brukes vifte 1 så lenge den holder.
+NIGHT_TO, EVENING_FROM = 7, 19
 # Mangler det FAR grader eller mer, går viften rett på 3 i stedet for å prøve seg fram, og ned til 2 når det mangler NEAR.
 FAR, NEAR = 1, 0.5
 # «Raskere varme» slutter etter så lenge, selv om temperaturen ikke er nådd.
@@ -350,13 +355,16 @@ def next_setpoint(mode, target, room, earlier, setpoint, most=None):
     return max(low, min(high, setpoint + step))
 
 
-def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0):
+def next_fan(mode, target, room, earlier, fan, unchanged_for, weak, lowest=0, highest=2, down_after=FAN_DOWN_AFTER):
     """Laveste styrke som holder. weak er styrkene som nylig viste seg for svake. Viften settes ikke ned under lowest."""
     level = ROOM_FANS.index(fan)
     missing, change = (round(value, 1) for value in left(mode, target, room, earlier))
     if too_far(missing, change):
-        return ROOM_FANS[min(level + 1, len(ROOM_FANS) - 1)]
-    if missing <= 0.2 and level > lowest and unchanged_for >= FAN_DOWN_AFTER and ROOM_FANS[level - 1] not in weak:
+        # 2 får tid til å virke før 3 prøves, når det ikke haster.
+        if level == 1 and missing < CLOSE_ENOUGH and unchanged_for < FAN_DOWN_AFTER:
+            return fan
+        return ROOM_FANS[max(level, min(level + 1, highest))]
+    if missing <= 0.2 and level > lowest and unchanged_for >= down_after and ROOM_FANS[level - 1] not in weak:
         return ROOM_FANS[level - 1]
     return fan
 
@@ -367,6 +375,15 @@ def boost_fan(missing, fan=None):
     if missing >= STRONG_FROM if fan is None else fan == strong and missing > STRONG_UNTIL:
         return strong
     return usual
+
+
+def highest_fan():
+    """Plassen i ROOM_FANS til den høyeste styrken PC-en kan velge nå."""
+    return 2 if datetime.now().hour < NIGHT_TO else 1
+
+
+def evening():
+    return datetime.now().hour >= EVENING_FROM
 
 
 class Room:
@@ -702,7 +719,7 @@ class Pump:
         room = self.room
         if room.after_rest is not None:
             return False
-        calm = room.fan_auto and not room.boost and room.sent["fan"]["value"] != ROOM_FANS[-1]
+        calm = room.fan_auto and not room.boost and ROOM_FANS.index(room.sent["fan"]["value"]) < highest_fan()
         setpoint = next_setpoint(
             room.mode, room.target, now, room.half_hour_ago(), room.sent["temperature"]["value"], USUAL_MORE if calm else None,
         )
@@ -714,7 +731,10 @@ class Pump:
             return False
         fan = room.sent["fan"]["value"]
         unchanged_for = time.time() - room.changed_at("fan")
-        wanted = next_fan(room.mode, room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak(), self.lowest_fan())
+        wanted = next_fan(
+            room.mode, room.target, now, room.half_hour_ago(), fan, unchanged_for, room.weak(),
+            self.lowest_fan(), highest_fan(), STEP_EVERY if evening() else FAN_DOWN_AFTER,
+        )
         if ROOM_FANS.index(wanted) > ROOM_FANS.index(fan):
             room.too_weak[fan] = time.time()
         return await self.move("fan", wanted)
@@ -722,7 +742,9 @@ class Pump:
     async def warm_up(self, now):
         """Rett på vifte 3 når det er langt igjen, og ned til 2 når det nærmer seg."""
         room, fan = self.room, self.room.sent["fan"]["value"]
-        if self.missing(now) >= FAR and fan != ROOM_FANS[2]:
+        if ROOM_FANS.index(fan) > highest_fan():
+            return await self.quieter(now)
+        if self.missing(now) >= FAR and fan != ROOM_FANS[2] and highest_fan() == 2:
             # Holdt ikke 2 sist, blir viften stående på 3 etterpå.
             room.warming, wanted = ROOM_FANS[1] not in room.weak(), ROOM_FANS[2]
         elif room.warming and self.missing(now) <= NEAR:
@@ -733,6 +755,18 @@ class Pump:
         room.save()
         return True
 
+    async def quieter(self, now):
+        """Ned fra vifte 3 når dagen begynner. Pumpen settes opp til det som vanligvis holder med vifte 2."""
+        room = self.room
+        room.warming, room.arriving = False, room.arriving or room.warming
+        room.too_weak.pop(ROOM_FANS[1], None)
+        await self.move("fan", ROOM_FANS[highest_fan()])
+        holds = first_setpoint(room.mode, room.target, now, self.device.ac_indoor_temperature, room.held.get(room.mode))
+        if room.after_rest is None and self.missing(now) > -REACT and (holds - room.sent["temperature"]["value"]) * DIRECTION[room.mode] > 0:
+            await self.move("temperature", holds)
+        room.save()
+        return True
+
     async def start_fan(self):
         """Begynner på den styrken viften har. Står den på noe annet enn 1 til 3, får den stå."""
         boost, self.room.boost = self.room.boost, None
@@ -740,9 +774,9 @@ class Pump:
         self.room.fan_auto = fan in ROOM_FANS
         self.room.too_weak = {}
         if self.room.fan_auto:
-            fan = ROOM_FANS[max(ROOM_FANS.index(fan), self.lowest_fan())]
+            fan = ROOM_FANS[min(highest_fan(), max(ROOM_FANS.index(fan), self.lowest_fan()))]
             now = self.room.temperature()
-            if now is not None and self.missing(now) >= FAR:
+            if now is not None and self.missing(now) >= FAR and highest_fan() == 2:
                 fan, self.room.warming = ROOM_FANS[2], True
         if self.room.fan_auto or boost:
             await self.move("fan", fan)
@@ -751,6 +785,9 @@ class Pump:
         if self.device.ac_mode != ToshibaAcMode.HEAT:
             return 0
         if self.room.long_warm():
+            return 0
+        now = self.room.temperature()
+        if evening() and ROOM_FANS[0] not in self.room.weak() and (now is None or self.missing(now) < NEAR):
             return 0
         outside = self.device.ac_outdoor_temperature
         return 1 if outside is None or outside < COLD_OUTSIDE else 0
@@ -845,7 +882,7 @@ class Pump:
         self.room.fan_auto = True
         fan = self.device.ac_fan_mode.name
         level = ROOM_FANS.index(fan) if fan in ROOM_FANS else 1
-        await self.move("fan", ROOM_FANS[max(level, self.lowest_fan())])
+        await self.move("fan", ROOM_FANS[min(highest_fan(), max(level, self.lowest_fan()))])
         self.room.save()
 
     async def set_boost(self, on):
