@@ -32,7 +32,11 @@ a:focus-visible{outline:2px solid #e2d4d0;outline-offset:2px}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+/* Eldre nettlesere uten aspect-ratio og avstand i flex, se gammel.js. */
+html.gammel #apps a{width:calc(25% - 20px)}
+@media(max-width:600px){html.gammel #apps a{width:calc(50% - 12px)}}
 </style>
+<script src="gammel.js?v=1"></script>
 </head>
 <body>
 <header>

@@ -110,7 +110,10 @@ body{color:#fff;font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-u
 .pots{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(6,var(--b));grid-auto-rows:var(--b);justify-content:center;--b:min(84px,calc((100vw - 16px - 5*var(--gap))/6))}
 }
 @media (prefers-reduced-motion:reduce){.aurora,.tile.playing,.flake{animation:none}.flake{display:none}}
+/* Eldre nettlesere uten aspect-ratio og avstand i flex, se gammel.js. */
+html.gammel .tile{padding:0 10px calc(100% - 12px)}
 </style>
+<script src="gammel.js?v=1"></script>
 </head>
 <body>
 <div id="scene" aria-hidden="true"><div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><svg id="land" viewBox="0 0 1000 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -268,6 +271,7 @@ function buttons(){
 }
 
 function ready(){
+  if(window.noSpotifyPlayer){say('Spotify kan ikke spille på denne enheten, fordi nettleseren er for gammel');return false}
   if(!deviceId){say('Kobler til Spotify, prøv igjen om litt');return false}
   if(Date.now()-lastTap<1200)return false;
   lastTap=Date.now();
@@ -359,6 +363,7 @@ document.addEventListener('visibilitychange',awake);document.addEventListener('p
     if((q.get('state')||'').startsWith('musikk'))return location.replace('./#musikk');
     if(!store.get('refresh'))return showSetup();
     await loadSongs();
+    if(window.noSpotifyPlayer)return say('Spotify kan ikke spille på denne enheten, fordi nettleseren er for gammel');
     const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.body.appendChild(s);
   }catch(e){say(e.message);showSetup()}
 })();
@@ -485,7 +490,7 @@ document.addEventListener('visibilitychange',awake);document.addEventListener('p
     e.preventDefault();paper.setPointerCapture(e.pointerId);
     const s={id:e.pointerId,tool,color,size,pts:[]};active.set(e.pointerId,s);add(s);point(s,e);
   };
-  paper.onpointermove=e=>{const s=active.get(e.pointerId);if(s)for(const c of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])point(s,c)};
+  paper.onpointermove=e=>{const s=active.get(e.pointerId);if(s)for(const c of e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])point(s,c)};
   paper.onpointerup=paper.onpointercancel=e=>lift(e.pointerId);
 
   function show(){

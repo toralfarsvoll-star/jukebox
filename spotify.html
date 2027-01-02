@@ -136,7 +136,10 @@ main section h2{display:flex;align-items:baseline;gap:16px}
 /* Tema «Skumring», felles for sidene for de voksne. Bakgrunnen står stille. */
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
+/* Eldre nettlesere uten aspect-ratio og avstand i flex, se gammel.js. */
+html.gammel .card span.art::before{content:"";display:block;padding-top:100%}
 </style>
+<script src="gammel.js?v=1"></script>
 </head>
 <body>
 <header>
@@ -190,6 +193,7 @@ function tell(){if(parent.nowPlaying)parent.nowPlaying(here&&state&&!state.pause
 /* Startknappen på startsiden: fortsett der vi slapp, eller start den samme sangen i den samme listen på nytt. */
 async function resume(){
   const from=parent.toStart&&parent.toStart();
+  if(from&&window.noSpotifyPlayer)return parent.startFailed();
   if(!from||!deviceId)return;
   player.activateElement();
   if(here&&state)return player.resume();
@@ -225,6 +229,7 @@ async function api(path,opt={}){
 /* Avspilling starter alltid her. Annen styring går til enheten som spiller. */
 const control=(method,path,params={},body)=>api('/me/player/'+path+'?'+new URLSearchParams({...params,...(path==='play'&&body||!state||!state.remote?{device_id:deviceId}:{})}),{method,body:body&&JSON.stringify(body)});
 function ready(){
+  if(window.noSpotifyPlayer){toast('Spotify kan ikke spille på denne enheten, fordi nettleseren er for gammel');return false}
   if(!deviceId){toast('Kobler til Spotify, prøv igjen om litt');return false}
   player.activateElement();return true;
 }
@@ -574,7 +579,7 @@ addEventListener('pagehide',()=>{here=false;tell();if(player)player.disconnect()
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 if(location.hash==='#now')history.replaceState(null,'',location.pathname);
 render();
-if(store.get('refresh')){library().catch(e=>{if(!(e instanceof LoginError))toast(e.message)});poll();const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.body.append(s)}
+if(store.get('refresh')){library().catch(e=>{if(!(e instanceof LoginError))toast(e.message)});poll();if(window.noSpotifyPlayer)toast('Spotify kan ikke spille på denne enheten, fordi nettleseren er for gammel');else{const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.body.append(s)}}
 </script>
 </body>
 </html>
