@@ -83,6 +83,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #e2
 html{background:#1a151e}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumring.svg) center bottom/cover}
 </style>
+<script src="gammel.js?v=1"></script>
 </head>
 <body>
 <header>
@@ -139,7 +140,7 @@ const clock=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-
 const day=t=>new Date(t).toLocaleDateString('nb-NO',{day:'numeric',month:'long',...(new Date(t).getFullYear()!==new Date().getFullYear()&&{year:'numeric'})});
 function when(t){
   const days=Math.round((new Date(t).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/DAY);
-  return ({'-1':'i går ',0:'',1:'i morgen '}[days]??day(t)+' ')+'kl. '+clock(t);
+  return ({'-1':'i går ',0:'',1:'i morgen '}[days]||(days===0?'':day(t)+' '))+'kl. '+clock(t);
 }
 const tidy=s=>(s||'').replace(/\s+/g,' ').trim();
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -255,7 +256,7 @@ function showRoute(note){
   $('route-note').textContent=form?'':note||(route?'':'Har du lagt inn ruten på en annen enhet? Trykk «Andre enheter» nederst på startsiden der, så kan du skanne en kode i stedet for å skrive.');
   if(form)return;
   const edit=el('button','go'+(route?' quiet':''),route?'Endre ruten':'Legg inn ruten din');
-  edit.type='button';edit.onclick=()=>{$('from').value=route?.from.text||'';$('to').value=route?.to.text||'';$('key').value=route?.key||'';$('route-error').textContent='';$('share').hidden=!route;$('setup').hidden=false;showRoute()};
+  edit.type='button';edit.onclick=()=>{$('from').value=route&&route.from.text||'';$('to').value=route&&route.to.text||'';$('key').value=route&&route.key||'';$('route-error').textContent='';$('share').hidden=!route;$('setup').hidden=false;showRoute()};
   if(!route)return $('route-links').append(edit);
   if(answer)$('ways').append(...[['Til jobb',answer.out],['Hjem',answer.home]].map(([name,w])=>{
     const [level,text]=verdict(w),row=el('div','way '+level,'');
@@ -268,7 +269,7 @@ function showRoute(note){
   $('route-links').append(edit);
 }
 async function loadRoute(){
-  if(!route?.key)return showRoute();
+  if(!route||!route.key)return showRoute();
   if(answer&&Date.now()-answer.time<ROUTE_EVERY)return;
   const asked=route;
   try{
@@ -378,7 +379,7 @@ const leaflet=()=>window.L?Promise.resolve():new Promise((ok,fail)=>{
   document.head.prepend(css);document.head.append(js);
 });
 async function loadMap(){
-  const key=route?.key||'';
+  const key=route&&route.key||'';
   $('map-box').hidden=!key;
   if(key!==mapKey&&map){map.remove();map=null}
   mapKey=key;

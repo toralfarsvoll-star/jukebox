@@ -83,6 +83,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(skumrin
   .icons svg{width:27px;height:27px}.head .icons small{font-size:10px}
 }
 </style>
+<script src="gammel.js?v=1"></script>
 </head>
 <body>
 <header>
@@ -279,7 +280,7 @@ async function showSoon(){
   try{data=await forecast('nowcast/2.0/complete')}catch(e){return say('Får ikke hentet varselet nå. Prøver igjen av seg selv.')}
   const now=Date.now(),steps=data.timeseries.map(s=>({time:Date.parse(s.time),rate:s.data.instant.details.precipitation_rate})).filter(s=>s.rate!=null&&s.time>now-5*MINUTE&&s.time<=now+93*MINUTE);
   if(data.meta.radar_coverage!=='ok'||steps.length<6)return say('Radaren dekker ikke dette stedet akkurat nå.');
-  const symbol=data.timeseries.find(s=>s.data.next_1_hours)?.data.next_1_hours.summary.symbol_code||'',name=/snow/.test(symbol)?'Snø':/sleet/.test(symbol)?'Sludd':'Regn';
+  const symbol=(data.timeseries.find(s=>s.data.next_1_hours)||{data:{next_1_hours:{summary:{}}}}).data.next_1_hours.summary.symbol_code||'',name=/snow/.test(symbol)?'Snø':/sleet/.test(symbol)?'Sludd':'Regn';
   /* Under 0,2 mm i timen er bare noen dråper. Opphold på under et kvarter deler ikke opp nedbøren. */
   const wet=[];
   steps.forEach((s,i)=>{if(s.rate<.2)return;const p=wet[wet.length-1];if(p&&i-p.to<3)p.to=i+1;else wet.push({from:i,to:i+1})});
@@ -337,7 +338,7 @@ async function showLater(after){
   if(!after)return;
   const {timeseries}=await forecast('subseasonal/1.0/complete');
   /* Døgnene regnes fra midnatt UTC. Midt på dagen gir riktig dato her. */
-  const list=timeseries.map(s=>({time:Date.parse(s.time)+12*60*MINUTE,d:s.data.next_24_hours?.details})).filter(s=>s.d&&midnight(s.time)>after);
+  const list=timeseries.map(s=>({time:Date.parse(s.time)+12*60*MINUTE,d:s.data.next_24_hours&&s.data.next_24_hours.details})).filter(s=>s.d&&midnight(s.time)>after);
   $('later').hidden=!list.length;
   $('later-days').replaceChildren(...list.map(({time,d})=>el('div','day',dayName(time),
     el('div','temp',degrees(d.air_temperature_mean)+' ',el('i','','('+degrees(d.air_temperature_mean_percentile_10)+' til '+degrees(d.air_temperature_mean_percentile_90)+')')),
